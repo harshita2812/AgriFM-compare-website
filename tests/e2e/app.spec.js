@@ -46,7 +46,7 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.getByRole("heading", { name: "Compare foundation models" })).toBeVisible();
   await nav.nth(0).click();
   await expect(page.getByRole("status")).toContainText("DEMO DATA");
-  await expect(page.getByRole("heading", { name: "Region-controlled study setup." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Region-controlled study setup" })).toBeVisible();
 });
 
 test("farmer guide loads planning guidance and Hindi copy", async ({ page }) => {

@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown,
-  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, Languages, Layers3, Leaf,
-  MapPin, Menu, Satellite, Settings2, ShieldCheck,
-  Sprout, Target, ThermometerSun, TrendingUp, X
+  Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, ChevronRight,
+  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, Languages, Layers3,
+  MapPin, Megaphone, Menu, Satellite, Settings, Settings2, ShieldCheck,
+  Sprout, Target, ThermometerSun, X
 } from "lucide-react";
 
 const API = "/api";
@@ -41,6 +41,7 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [datasets, setDatasets] = useState([]);
   const [methodology, setMethodology] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const load = async () => {
     try {
@@ -129,42 +130,85 @@ function App() {
     { name: "Methodology", icon: BookOpen },
   ];
 
+  const pageMeta = {
+    Overview: { eyebrow: "PROJECT DASHBOARD", crumb: "Overview" },
+    Compare: { eyebrow: "COMPARISON WORKSPACE", crumb: "Compare models" },
+    "Farmer guide": { eyebrow: "FARMER WEATHER GUIDE", crumb: "Farmer guide" },
+    "Model library": { eyebrow: "MODEL REGISTRY", crumb: "Model library" },
+    Datasets: { eyebrow: "DATA CATALOG", crumb: "Datasets" },
+    Methodology: { eyebrow: "STUDY DESIGN", crumb: "Methodology" },
+  };
+  const currentMeta = pageMeta[page] || pageMeta.Overview;
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand">
-          <div className="brand-mark"><Sprout size={22} strokeWidth={2.2} /></div>
-          <div><strong>AgriFM<span> Compare</span></strong><small>RESEARCH WORKSPACE</small></div>
+          <div className="brand-mark"><Sprout size={20} strokeWidth={2.2} /></div>
+          <div><strong>AgriFM Compare</strong></div>
           <button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button>
         </div>
-        <div className="workspace-label">PROJECT</div>
         <div className="project-card">
-          <div className="project-icon"><Satellite size={16} /></div>
-          <div><strong>Indian precision agri</strong><small>Major Project · 2026–27</small></div>
+          <div className="workspace-label">RESEARCH WORKSPACE</div>
+          <strong>Indian precision agri</strong>
+          <small>Major Project 2026-27</small>
         </div>
-        <div className="workspace-label nav-label">WORKSPACE</div>
         <nav className="nav-list" aria-label="Main navigation">
           {nav.map(({ name, icon: Icon }) => {
             const active = name === "Compare models" ? page === "Compare" : page === name;
-            return <button key={name} className={`nav-item ${active ? "active" : ""}`} onClick={() => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); }}>
-              <Icon size={17} /><span>{name}</span>{name === "Compare models" && <span className="nav-badge">NEW</span>}
+            return <button
+              key={name}
+              className={`nav-item ${active ? "active" : ""}`}
+              aria-label={name === "Compare models" ? "Compare models navigation" : undefined}
+              onClick={() => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); }}
+            >
+              <Icon size={18} strokeWidth={1.9} /><span>{name}</span>
             </button>;
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="status-card"><span className="status-dot" /><div><strong>Local research mode</strong><small>Seeded demo data enabled</small></div></div>
-          <div className="student-card"><div className="avatar">PT</div><div><strong>Project team</strong><small>IILM University · Greater Noida</small></div></div>
+          <div className="student-card"><div className="avatar">N</div><div><strong>Project team</strong></div></div>
+          <button className="news-card" onClick={() => { setPage("Datasets"); setMobileNav(false); }} title="View dataset catalog and study updates">
+            <Megaphone size={16} className="news-icon" />
+            <div className="news-copy">
+              <span>Breaking news:</span>
+              <small>Cabinet clears digital agri mission</small>
+            </div>
+            <ChevronRight size={15} className="news-chevron" />
+          </button>
         </div>
       </aside>
 
       <main className="main-panel">
         <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button>
-          <div className="breadcrumbs"><span>Research</span><span className="crumb-slash">/</span><strong>{page}</strong></div>
-          <div className="top-actions"><span className="top-status"><span className="status-dot" />{data && !error ? " API connected" : error ? " API unavailable" : " Connecting…"}</span><button className="icon-button help-button" aria-label="Help" onClick={() => setPage("Methodology")}><CircleHelp size={18} /></button><div className="top-avatar">AG</div></div>
+          <div className="topbar-left">
+            <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button>
+            <div className="topbar-crumbs">
+              <span className="topbar-eyebrow">{currentMeta.eyebrow}</span>
+              <div className="breadcrumbs"><span>Research</span><span className="crumb-slash">/</span><strong>{currentMeta.crumb}</strong></div>
+            </div>
+          </div>
+          <div className="top-actions">
+            <span className={`top-status ${error ? "status-error" : ""}`}><span className="status-dot" />{data && !error ? "API connected" : error ? "API unavailable" : "Connecting…"}</span>
+            <button className="icon-button help-button" aria-label="Help" title="Methodology & help" onClick={() => setPage("Methodology")}><CircleHelp size={17} /></button>
+            <button className="icon-button settings-button" aria-label="Settings" title="Workspace settings" onClick={() => setSettingsOpen((open) => !open)}><Settings size={17} /></button>
+          </div>
         </header>
 
         <div className="content">
+          {settingsOpen && (
+            <section className="panel settings-drawer" aria-label="Workspace settings">
+              <div className="panel-heading">
+                <div><h2>Workspace settings</h2><p>Local research runtime and dataset configuration</p></div>
+                <button className="icon-button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
+              </div>
+              <div className="settings-grid">
+                <div><small>API status</small><strong>{data && !error ? "Connected (127.0.0.1:8000)" : "Unavailable"}</strong></div>
+                <div><small>Evaluation mode</small><strong>Phase-I setup &amp; catalog</strong></div>
+                <div><small>Readiness records</small><strong>{readiness?.items?.length ?? 0} model-region-crop pairs</strong></div>
+              </div>
+            </section>
+          )}
           {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={load}>Retry</button></div>}
           {notice && <div className="notice-banner"><Check size={16} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")}><X size={15} /></button></div>}
           <div className="demo-banner" role="status"><strong>DEMO DATA</strong><span>Evaluation has not been run on ground-truth data. No model performance metrics are available.</span></div>
@@ -185,11 +229,6 @@ function PageHeading({ eyebrow, title, subtitle, action }) {
   return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;
 }
 
-function MetricCard({ label, value, note, icon: Icon, tone = "green", trend }) {
-  const unavailable = value === NOT_EVALUATED;
-  return <div className="metric-card"><div className="metric-top"><span>{label}</span><div className={`metric-icon ${tone}`}><Icon size={17} /></div></div><div className={`metric-value ${unavailable ? "metric-placeholder" : ""}`}>{value}</div><div className="metric-foot"><span>{trend && <TrendingUp size={13} />} {note}</span>{trend && <span className="trend-value">{trend}</span>}</div></div>;
-}
-
 function metricText(value) {
   return Number.isFinite(value) ? value : NOT_EVALUATED;
 }
@@ -199,32 +238,80 @@ function Overview({ data, runs, readiness, onCompare, onRunSelect }) {
   const latest = runs[0];
   const chartModels = (latest?.results || []).filter((result) => Number.isFinite(result.f1));
   const top = [...chartModels].sort((a, b) => b.f1 - a.f1)[0];
+  const latestTitle = latest
+    ? `${latest.crop}, ${latest.region_name || regionLabel(latest.region_id)} – ${latest.season}`
+    : "No saved runs yet";
   return <>
-    <PageHeading eyebrow="PROJECT DASHBOARD" title="Region-controlled study setup." subtitle="Prepare a consistent evaluation context across India's diverse agricultural regions." action={<button className="button primary" onClick={onCompare}><FlaskConical size={16} /> New comparison <ArrowRight size={15} /></button>} />
-    <div className="hero-strip"><div className="hero-icon"><Leaf size={24} /></div><div className="hero-copy"><strong>A controlled setup. A clearer research path.</strong><span>Set the same crop, season, and region for each model, ready for a future evaluation.</span></div><button className="hero-link" onClick={onCompare}>Set up a run <ArrowRight size={15} /></button><div className="hero-decoration">agri<span>fm</span></div></div>
+    <section className="hero-block">
+      <h1>Region-controlled study setup</h1>
+      <p className="hero-lead">A controlled setup. A clearer research path.</p>
+      <p className="hero-body">
+        Prepare a consistent evaluation context across India&apos;s diverse agricultural regions.
+        Set the same crop, season, and region for each model result for a fair comparison.
+      </p>
+    </section>
+
     <div className="metric-grid">
-      <MetricCard label="Models in study" value={data?.model_count ?? "—"} note="3 foundation · 1 baseline" icon={Layers3} />
-      <MetricCard label="Saved comparisons" value={data?.run_count ?? "—"} note="Runs stored locally" icon={Activity} tone="blue" />
-      <MetricCard label="Regions covered" value={data?.region_count ?? "—"} note="Across 5 states" icon={MapPin} tone="amber" />
-      <MetricCard label="Top F1 score" value={Number.isFinite(data?.top_f1) ? `${data.top_f1}%` : NOT_EVALUATED} note={data?.top_model || "No measured result"} icon={Target} tone="purple" />
+      <div className="metric-card metric-card--emerald">
+        <div className="metric-value">{data?.model_count ?? "—"}</div>
+        <div className="metric-title">Models in study</div>
+        <div className="metric-sub">3 foundation • 1 fine-tune</div>
+      </div>
+      <div className="metric-card">
+        <div className="metric-value">{data?.run_count ?? "—"}</div>
+        <div className="metric-title">Saved comparisons</div>
+        <div className="metric-sub">Runs stored locally</div>
+      </div>
+      <div className="metric-card">
+        <div className="metric-value">{data?.region_count ?? "—"}</div>
+        <div className="metric-title">Regions covered</div>
+        <div className="metric-sub">Across {data?.region_count ?? 5} states</div>
+      </div>
+      <div className="metric-card metric-card--sapphire">
+        <div className="metric-kicker">Latest comparison</div>
+        <div className="metric-context">{latestTitle}</div>
+        <button className="metric-link" onClick={onCompare}>Compare models <ArrowRight size={14} /></button>
+      </div>
     </div>
-    <div className="dashboard-grid">
-      <section className="panel performance-panel">
-        <div className="panel-heading"><div><h2>Latest comparison</h2><p>{latest ? `${latest.crop} · ${latest.region_name || regionLabel(latest.region_id)} · ${latest.season}` : "Save a comparison setup to see it here"}</p></div><button className="text-button" onClick={onCompare}>Compare models <ArrowRight size={14} /></button></div>
-        {chartModels.length ? <PerformanceChart results={chartModels} /> : <div className="empty-chart"><BarChart3 size={28} /><strong>{NOT_EVALUATED}</strong><span>No measured scores to chart.</span><button className="button secondary small" onClick={onCompare}>Set up a comparison</button></div>}
-        <div className="chart-legend">{chartModels.map((r) => <span key={r.model_id}><i style={{ background: r.color }} />{r.model_name}</span>)}</div>
-        <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
+
+    <div className="overview-split">
+      <section className="panel snapshot-card">
+        <div className="snapshot-head">
+          <div>
+            <h2>Study snapshot</h2>
+            <span className="snapshot-label">Current best performer</span>
+          </div>
+          <span className="soft-icon"><Sprout size={18} /></span>
+        </div>
+        <div className="snapshot-badge-row">
+          <span className="snapshot-status">{top ? `${top.model_name} · ${top.f1}%` : NOT_EVALUATED}</span>
+        </div>
+        <div className="snapshot-meta">
+          <span><MapPin size={13} /> Indian crop systems</span>
+          <span><Satellite size={13} /> Sentinel-2 · 10 m</span>
+          <span><ShieldCheck size={13} /> Region-controlled</span>
+        </div>
       </section>
-      <section className="panel highlight-panel">
-        <div className="panel-heading"><div><h2>Study snapshot</h2><p>Project evaluation context</p></div><span className="soft-icon"><Sprout size={17} /></span></div>
-        <div className="highlight-stat"><div><span className="highlight-label">Current best performer</span><strong>{top?.model_name || NOT_EVALUATED}</strong><small>Ranking requires measured evaluation results</small></div><div className="score-orb">{top ? `${top.f1}%` : "—"}</div></div>
-        <div className="highlight-divider" />
-        <div className="study-detail"><span><MapPin size={14} /> Study focus</span><strong>Indian crop systems</strong></div>
-        <div className="study-detail"><span><Satellite size={14} /> Primary imagery</span><strong>Sentinel-2 · 10 m</strong></div>
-        <div className="study-detail"><span><ShieldCheck size={14} /> Comparison design</span><strong>Region-controlled</strong></div>
-        <div className="caveat"><CircleHelp size={15} /><span>There are no measured research results. All model metrics remain unevaluated.</span></div>
-      </section>
+
+      <div className="cta-stack">
+        <button className="cta-button cta-secondary" onClick={onCompare}>New comparison <ArrowRight size={16} /></button>
+        <button className="cta-button cta-primary" onClick={onCompare}>Set up a run <ArrowRight size={16} /></button>
+      </div>
     </div>
+
+    <section className="panel performance-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Latest comparison</h2>
+          <p>{latest ? `${latest.crop} · ${latest.region_name || regionLabel(latest.region_id)} · ${latest.season}` : "Save a comparison setup to see it here"}</p>
+        </div>
+        <button className="text-button" onClick={onCompare}>Set up a comparison <ArrowRight size={14} /></button>
+      </div>
+      {chartModels.length ? <PerformanceChart results={chartModels} /> : <div className="empty-chart"><BarChart3 size={28} /><strong>{NOT_EVALUATED}</strong><span>No measured scores to chart. Evaluation remains blocked until verified ground-truth labels and imagery exist.</span></div>}
+      {chartModels.length > 0 && <div className="chart-legend">{chartModels.map((r) => <span key={r.model_id}><i style={{ background: r.color }} />{r.model_name}</span>)}</div>}
+      <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
+    </section>
+
     <ReadinessTable readiness={readiness} />
     <section className="panel runs-panel">
       <div className="panel-heading"><div><h2>Recent comparisons</h2><p>Pick up where you left off</p></div><button className="text-button" onClick={onCompare}>View all <ArrowRight size={14} /></button></div>

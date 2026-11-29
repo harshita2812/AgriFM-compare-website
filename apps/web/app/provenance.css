@@ -2,18 +2,19 @@
   display: grid;
   gap: 5px;
   margin-top: 18px;
-  padding: 12px 14px;
-  border: 1px solid #e8c99a;
+  padding: 13px 15px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
   border-radius: 10px;
-  background: #fff8eb;
-  color: #745222;
-  font-size: 12px;
-  line-height: 1.5;
+  background: rgba(217, 119, 6, 0.14);
+  color: #FDE68A;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .evaluation-blocked strong {
-  color: #68460e;
+  color: #FBBF24;
   font-size: 11px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -21,7 +22,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  padding: 12px 0;
+  padding: 14px 0;
+}
+
+.provenance-panel {
+  margin-top: 20px;
 }
 
 .provenance-panel .context-item strong {
@@ -35,7 +40,7 @@
 }
 
 .farmer-controls {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .farmer-load {
@@ -45,15 +50,15 @@
 .farmer-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 18px;
 }
 
 .farmer-summary-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 82px;
+  gap: 12px;
+  min-height: 86px;
 }
 
 .farmer-summary-card > div:last-child {
@@ -62,124 +67,127 @@
 }
 
 .farmer-summary-card small {
-  color: #87928a;
-  font-size: 10px;
+  color: #94A3B8;
+  font-size: 11px;
 }
 
 .farmer-summary-card strong {
-  color: #35483b;
-  font-size: 15px;
+  color: #F8FAFC;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
 }
 
 .farmer-summary-icon {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .farmer-summary-icon.heat {
-  background: #fff1d9;
-  color: #ad7131;
+  background: rgba(217, 119, 6, 0.18);
+  color: #FBBF24;
 }
 
 .farmer-summary-icon.rain {
-  background: #e9f2f6;
-  color: #56879c;
+  background: #15253B;
+  color: #60A5FA;
 }
 
 .farmer-summary-icon.region {
-  background: #edf4ec;
-  color: #557a5d;
+  background: #143824;
+  color: #4ADE80;
 }
 
 .farmer-advice,
 .farmer-forecast {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .farmer-controls .field input {
   width: 100%;
   height: 40px;
-  border: 1px solid #e1e7df;
+  border: 1px solid #2A343D;
   border-radius: 9px;
-  background: #fbfcfa;
-  color: #25332c;
-  padding: 0 11px;
+  background: #141A1E;
+  color: #F8FAFC;
+  padding: 0 12px;
   font: inherit;
   outline: none;
 }
 
 .farmer-controls .field input:focus {
-  border-color: #87a58f;
-  box-shadow: 0 0 0 3px #edf4ec;
+  border-color: #22C55E;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
 }
 
 .farmer-advice-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 16px 0 12px;
 }
 
 .farmer-advice-list > div {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 12px;
-  border: 1px solid #edf0eb;
-  border-radius: 8px;
-  background: #fbfdfb;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #263038;
+  border-radius: 10px;
+  background: #141A1E;
 }
 
 .farmer-advice-list > div > span {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
-  background: #edf4ec;
-  color: #557a5d;
+  background: #143824;
+  border: 1px solid #1F5135;
+  color: #4ADE80;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .farmer-advice-list p {
-  margin: 3px 0 0;
-  color: #58675d;
-  font-size: 11px;
+  margin: 2px 0 0;
+  color: #E2E8F0;
+  font-size: 13px;
   line-height: 1.55;
 }
 
 .forecast-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(98px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(104px, 1fr));
+  gap: 10px;
   overflow-x: auto;
   padding-top: 14px;
 }
 
 .forecast-day {
-  min-width: 98px;
+  min-width: 104px;
   display: grid;
   gap: 8px;
-  padding: 11px 9px;
-  border: 1px solid #edf0eb;
-  border-radius: 8px;
-  background: #fcfdfb;
-  color: #7a867d;
-  font-size: 9px;
+  padding: 12px 10px;
+  border: 1px solid #263038;
+  border-radius: 10px;
+  background: #141A1E;
+  color: #94A3B8;
+  font-size: 11px;
 }
 
 .forecast-day strong {
-  color: #405248;
-  font-size: 10px;
+  color: #F8FAFC;
+  font-size: 12px;
 }
 
 .forecast-day span {
   min-height: 28px;
-  color: #7f8b82;
+  color: #CBD5E1;
   line-height: 1.35;
 }
 
@@ -187,6 +195,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 580px) {
@@ -195,16 +204,12 @@
   }
 
   .forecast-grid {
-    grid-template-columns: repeat(7, 116px);
-  }
-
-  .farmer-advice-list p {
-    font-size: 10px;
+    grid-template-columns: repeat(7, 118px);
   }
 }
 
 .readiness-panel {
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 
 .readiness-panel .panel-heading {
@@ -214,27 +219,33 @@
 
 .readiness-filters {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .readiness-filters label {
   display: grid;
   gap: 4px;
-  color: #78847b;
-  font-size: 10px;
+  color: #94A3B8;
+  font-size: 11px;
 }
 
 .readiness-filters select {
-  min-width: 130px;
-  padding: 7px 9px;
-  border: 1px solid #e1e7df;
-  border-radius: 7px;
-  background: #fff;
-  color: #35483b;
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid #2A343D;
+  border-radius: 8px;
+  background: #141A1E;
+  color: #F8FAFC;
+}
+
+.readiness-filters select option {
+  background: #1C2328;
+  color: #F8FAFC;
 }
 
 .readiness-table-wrap {
   overflow-x: auto;
+  margin-top: 14px;
 }
 
 .readiness-table {
@@ -245,62 +256,65 @@
 
 .readiness-table th,
 .readiness-table td {
-  padding: 10px 9px;
-  border-bottom: 1px solid #edf0eb;
+  padding: 12px 10px;
+  border-bottom: 1px solid #232C34;
   text-align: left;
   vertical-align: top;
 }
 
 .readiness-table th {
-  color: #87928a;
-  font-size: 9px;
-  letter-spacing: .55px;
+  color: #64748B;
+  font-size: 11px;
+  letter-spacing: 0.06em;
 }
 
 .readiness-table td {
-  color: #405248;
-  font-size: 11px;
+  color: #E2E8F0;
+  font-size: 13px;
 }
 
 .readiness-table td small {
   display: block;
   max-width: 230px;
-  margin-top: 5px;
-  color: #87928a;
-  font-size: 9px;
+  margin-top: 6px;
+  color: #94A3B8;
+  font-size: 11px;
   line-height: 1.45;
 }
 
 .readiness-status {
   display: inline-block;
-  padding: 4px 6px;
-  border-radius: 5px;
-  font-size: 9px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .readiness-present {
-  background: #eaf2eb;
-  color: #316c51;
+  background: #143824;
+  border: 1px solid #1F5135;
+  color: #4ADE80;
 }
 
 .readiness-blocked {
-  background: #fff4e1;
-  color: #946721;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #FBBF24;
 }
 
 .readiness-missing,
 .readiness-failed,
 .readiness-unverified {
-  background: #f9eae7;
-  color: #a2493e;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #FCA5A5;
 }
 
 .readiness-empty {
   padding: 20px 10px;
-  color: #87928a;
-  font-size: 11px;
+  color: #94A3B8;
+  font-size: 12.5px;
 }
 
 @media (max-width: 580px) {

@@ -1,5 +1,15 @@
 # AgriFM Compare QA Ledger
 
+### Phase 6 — real separate baseline execution (2026-12-01)
+
+- Added `ml/pipeline/run_agrifieldnet_baseline.py`, a real Random Forest pixel baseline for the imported AgriFieldNet 13-class release.
+- Uses 12-band raster discovery, global field-ID holdout, real model training/prediction, multiclass metrics, joblib artifact and JSON provenance reporting.
+- Added explicit `study_config.py` describing the five regions and the six approved primary-task classes without inventing approved AOI geometry.
+- The foundation-model five-region, six-class pipeline remains blocked because exact approved AOIs, task-compatible labels for all six classes, matching imagery, spatial manifests, and verified FMs/segmentation heads are still unavailable.
+- A three-tile real-data smoke completed with 195 sampled pixels, 10 training fields, 2 held-out fields, and 10 estimators. Metrics were non-null and explicitly labeled as a separate benchmark only.
+- `npm run test:api`: 39 tests passed, 0 failures, 1 skip.
+- `npm run build`: Next.js production build passed.
+
 ### Phase 5 — dataset and evaluation workflows (2026-11-30)
 
 - Added structured dataset metadata, local-file inspection and checksum verification, compatibility reports, WGS84 AOIs, point-in-AOI validation, deterministic spatial-block assignments, leakage checks, and persisted split hashes.

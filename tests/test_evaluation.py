@@ -2,6 +2,8 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+import numpy as np
+import rasterio
 
 from ml.evaluation import (
     block_bootstrap_confidence_intervals,
@@ -176,6 +178,56 @@ class AOIAndLeakageValidationTests(unittest.TestCase):
     def test_unimplemented_model_task_pair_fails_closed(self):
         with self.assertRaisesRegex(AdapterUnavailable, "No verified inference adapter"):
             get_adapter("resnet", "crop-segmentation")
+
+
+class StudyConfigurationTests(unittest.TestCase):
+    def test_primary_task_keeps_missing_aois_explicit(self):
+        from ml.pipeline.study_config import APPROVED_PRIMARY_TASK, STUDY_REGIONS
+
+        self.assertEqual(len(STUDY_REGIONS), 5)
+        self.assertIn("Western Uttar Pradesh", [item["name"] for item in STUDY_REGIONS])
+        self.assertEqual(
+            APPROVED_PRIMARY_TASK["classes"],
+            ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize", "other"],
+        )
+        self.assertTrue(all(item["approved_aoi"] is None for item in STUDY_REGIONS))
+        self.assertEqual(APPROVED_PRIMARY_TASK["status"], "blocked_missing_compatible_labels_and_approved_aois")
+
+
+class AgriFieldNetBaselineTests(unittest.TestCase):
+    def test_baseline_discovers_aligned_label_field_and_band_files(self):
+        from ml.pipeline.run_agrifieldnet_baseline import discover_training_tiles
+
+        with tempfile.TemporaryDirectory(prefix="agrifm-baseline-test-") as directory:
+            root = Path(directory)
+            label_dir = root / "train_labels"
+            source_dir = root / "source" / "tile-a"
+            label_dir.mkdir()
+            source_dir.mkdir(parents=True)
+            profile = {
+                "driver": "GTiff", "height": 2, "width": 2, "count": 1,
+                "dtype": "uint16", "crs": "EPSG:32644",
+                "transform": rasterio.transform.from_origin(100, 100, 10, 10),
+            }
+            label_path = label_dir / "ref_agrifieldnet_competition_v1_labels_train_001c1.tif"
+            field_path = label_dir / "ref_agrifieldnet_competition_v1_labels_train_001c1_field_ids.tif"
+            with rasterio.open(label_path, "w", **profile) as raster:
+                raster.write(np.ones((1, 2, 2), dtype=np.uint16))
+            with rasterio.open(field_path, "w", **profile) as raster:
+                raster.write(np.ones((1, 2, 2), dtype=np.uint16))
+            for band in ("B01", "B02", "B03", "B04", "B05", "B06",
+                          "B07", "B08", "B09", "B11", "B12", "B8A"):
+                band_path = source_dir / f"ref_agrifieldnet_competition_v1_001c1_{band}_10m.tif"
+                with rasterio.open(band_path, "w", **profile) as raster:
+                    raster.write(np.ones((1, 2, 2), dtype=np.uint16))
+
+            tiles = discover_training_tiles(root)
+            self.assertEqual(len(tiles), 1)
+            self.assertEqual(tiles[0]["tile_id"], "001c1")
+            self.assertEqual(set(tiles[0]["bands"]), {
+                "B01", "B02", "B03", "B04", "B05", "B06",
+                "B07", "B08", "B09", "B11", "B12", "B8A",
+            })
 
 
 if __name__ == "__main__":

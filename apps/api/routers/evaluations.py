@@ -138,6 +138,7 @@ def execute_evaluation_job(job_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=f"A {row['status']} evaluation job cannot be executed again.")
 
     stored = json.loads(row["manifest_json"]) if row["manifest_json"] else {}
+    completion_status = "blocked"
     manifest = stored
     manifest_path = os.environ.get("AGRIFM_EVALUATION_MANIFEST")
     if not manifest_path:
@@ -176,6 +177,11 @@ def execute_evaluation_job(job_id: str) -> dict[str, Any]:
                     else:
                         asset_paths.extend(value for value in configured_manifest["models"].values() if isinstance(value, str))
                         detail = ""
+                        if configured_manifest.get("task") == "agrifieldnet-13-class-spectral-pixel-baseline":
+                            asset_paths = [
+                                asset for asset in asset_paths
+                                if asset not in {"none", "none-required", "not-applicable"}
+                            ]
                     missing_assets = []
                     for asset in asset_paths:
                         candidate = Path(asset).expanduser()
@@ -189,31 +195,91 @@ def execute_evaluation_job(job_id: str) -> dict[str, Any]:
                     if missing_assets:
                         detail = "Evaluation blocked: required files are missing or outside the configured asset root: " + ", ".join(missing_assets)
                     elif not detail:
-                        detail = ("Evaluation blocked: manifest and files passed inventory checks, but no supported "
-                                  "segmentation adapter is registered for this task. No inference was run.")
-                        configured_manifest["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-                        configured_manifest["observed_status"] = "inventory_validated"
-                        manifest = {**stored, "evaluation_manifest": configured_manifest}
+                        task = configured_manifest.get("task")
+                        if task == "agrifieldnet-13-class-spectral-pixel-baseline":
+                            selected_models = configured_manifest["models"]
+                            if set(selected_models) != {"agrifieldnet-spectral-rf"}:
+                                detail = ("Evaluation blocked: the only real adapter registered for this manifest "
+                                          "is agrifieldnet-spectral-rf.")
+                            else:
+                                from ml.pipeline.run_agrifieldnet_baseline import run_baseline
+                                dataset_root = (path.parent / configured_manifest["dataset_path"]).resolve()
+                                if not dataset_root.is_relative_to(asset_root):
+                                    detail = "Evaluation blocked: dataset_path is outside AGRIFM_ASSET_ROOT."
+                                else:
+                                    try:
+                                        seed = configured_manifest["metric_config"].get("seed", 42)
+                                        output_dir = asset_root / "evaluations" / job_id
+                                        report = run_baseline(
+                                            dataset_root,
+                                            output_dir,
+                                            seed=int(seed),
+                                            max_pixels_per_tile=int(configured_manifest["metric_config"].get(
+                                                "max_pixels_per_tile", 1000)),
+                                            n_estimators=int(configured_manifest["metric_config"].get(
+                                                "n_estimators", 100)),
+                                            max_tiles=(
+                                                int(configured_manifest["metric_config"]["max_tiles"])
+                                                if configured_manifest["metric_config"].get("max_tiles") is not None
+                                                else None
+                                            ),
+                                        )
+                                        configured_manifest["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                                        configured_manifest["observed_status"] = "completed"
+                                        configured_manifest["execution_report"] = str(output_dir / "agrifieldnet_spectral_rf_report.json")
+                                        manifest = {**stored, "evaluation_manifest": configured_manifest}
+                                        detail = ("Real AgriFieldNet spectral-baseline inference completed. "
+                                                  "This is a separate 13-class benchmark, not the approved "
+                                                  "five-region, six-class foundation-model study.")
+                                        completion_status = "completed"
+                                    except (OSError, ValueError, RuntimeError) as error:
+                                        detail = f"Evaluation failed safely: {error}"
+                                        completion_status = "failed"
+                        else:
+                            detail = ("Evaluation blocked: manifest and files passed inventory checks, but no supported "
+                                      "segmentation adapter is registered for this task. No inference was run.")
+                            configured_manifest["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                            configured_manifest["observed_status"] = "inventory_validated"
+                            manifest = {**stored, "evaluation_manifest": configured_manifest}
 
     completed_at = datetime.now(timezone.utc).isoformat()
     manifest_json = json.dumps(manifest)
+    result_payload = json.loads(row["result_json"]) if row["result_json"] else []
+    if completion_status == "completed":
+        execution_report = (manifest.get("evaluation_manifest") or {}).get("execution_report")
+        if execution_report:
+            report_path = Path(execution_report)
+            if report_path.is_file():
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                result_payload = [{
+                    "model_id": "agrifieldnet-spectral-rf",
+                    "model_name": "AgriFieldNet Spectral Random Forest",
+                    "color": "#4d7c57",
+                    "accuracy": report["metrics"]["overall_accuracy"],
+                    "f1": report["metrics"]["macro_f1"],
+                    "iou": report["metrics"]["mIoU"],
+                    "kappa": None,
+                    "latency": None,
+                    "is_demo": False,
+                    "benchmark": report["benchmark"],
+                }]
     with closing(connect()) as conn:
         conn.execute(
             """UPDATE evaluation_jobs
-               SET status = 'blocked', completed_at = ?, manifest_json = ?, detail = ?
+               SET status = ?, completed_at = ?, manifest_json = ?, result_json = ?, detail = ?
                WHERE id = ?""",
-            (completed_at, manifest_json, detail, job_id),
+            (completion_status, completed_at, manifest_json, json.dumps(result_payload), detail, job_id),
         )
         conn.commit()
     return {
         "id": job_id,
         "run_id": row["run_id"],
-        "status": "blocked",
+        "status": completion_status,
         "created_at": row["created_at"],
         "completed_at": completed_at,
         "manifest": json.loads(manifest_json) if manifest_json else None,
         "readiness": json.loads(manifest_json).get("readiness_report"),
-        "results": json.loads(row["result_json"]) if row["result_json"] else [],
+        "results": result_payload,
         "detail": detail,
         "provenance_status": "declared_unverified" if row["provenance_json"] else "not_recorded",
     }

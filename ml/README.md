@@ -28,3 +28,13 @@ Accordingly, no `ml/manifest.json` is generated and `AGRIFM_EVALUATION_MANIFEST`
 - Build and validate the imagery/label chip manifest and spatial-block IDs; only then can the split file and its hash be generated.
 - Implement and verify one consistent frozen-encoder adapter for each checkpoint. The current repository does not yet include model-specific inference adapters.
 - Run a real-chip smoke test and full evaluation only after all assets, hashes, adapter inputs, and runtime constraints are verified.
+
+## Separate implemented baseline
+
+`ml/pipeline/run_agrifieldnet_baseline.py` provides a real, field-ID-held-out spectral Random Forest benchmark for AgriFieldNet. It uses 12-band multispectral inputs, reports 13-source-class metrics, and writes a real joblib artifact and JSON report. It is not a foundation-model comparison and is not evidence for the approved five-region, six-class study.
+
+Run it with:
+
+```powershell
+.\\.venv\\Scripts\\python.exe ml\pipeline\run_agrifieldnet_baseline.py "D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0" --output ml\artifacts
+```

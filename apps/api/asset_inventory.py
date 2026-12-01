@@ -455,6 +455,23 @@ def build_readiness(
         if asset_id in by_id
     }
     runtime = _runtime_status()
+    imported_datasets: list[dict[str, Any]] = []
+    try:
+        with closing(connect()) as conn:
+            rows = conn.execute("SELECT metadata_json FROM datasets WHERE is_demo = FALSE").fetchall()
+        for row in rows:
+            try:
+                metadata = json.loads(row["metadata_json"] or "{}")
+            except (TypeError, json.JSONDecodeError):
+                continue
+            manifest_value = metadata.get("collection_manifest")
+            if metadata.get("version") and manifest_value and metadata.get("import_integrity"):
+                manifest = Path(manifest_value).expanduser().resolve()
+                if manifest.is_relative_to(root) and manifest.is_file():
+                    imported_datasets.append(metadata)
+    except Exception:
+        # Readiness should remain available even if the optional catalog query fails.
+        imported_datasets = []
     items = []
     for region in regions:
         for crop in crops:
@@ -479,8 +496,10 @@ def build_readiness(
                     **labels,
                     "status": "blocked",
                     "reason": (
-                        "CropHarvest file is checksum-verified, but its generalized/binary labels "
-                        "and regional overlap do not validate this five-crop task."
+                        "CropHarvest file is checksum-verified, but it does not provide verified "
+                        "ground-truth labels for this five-crop study: its labels are generalized/binary "
+                        "and exact AOI overlap is unconfirmed. Register task-matched field labels and "
+                        "verify their coordinates against the selected AOI."
                         if labels["hash_verified"]
                         else "No task-compatible, hash-verified ground-truth labels are available."
                     ),
@@ -505,6 +524,101 @@ def build_readiness(
                     },
                     "runtime": runtime,
                 }
+                guidance = {
+                    "model": ("Pin the selected model revision and license in the registry.", "A stable identity is required to reproduce comparisons.", "Model ID, official revision, license and source URL.", "Official model card and publisher", False, True),
+                    "evaluation_config": ("Provide the owner-approved task, class schema, metrics, split and preprocessing protocol.", "These choices define what a reported metric measures.", "Versioned evaluation manifest with class schema, split protocol, metrics and preprocessing.", "Study owner and approved protocol", False, True),
+                    "checkpoint": ("Provide the locked checkpoint file and expected SHA-256.", "Weights are the model parameters used for inference.", "Checkpoint file inside AGRIFM_ASSET_ROOT with the locked checksum.", "Official model publisher and assets.lock.json", True, False),
+                    "adapter": ("Implement and register a tested crop-segmentation adapter.", "A checkpoint does not by itself define how crop predictions are produced.", "Versioned adapter that maps declared input bands and output classes.", "Official model documentation and the approved evaluation protocol", False, True),
+                    "dataset": ("Register and validate an authorized local dataset.", "Metadata alone does not verify that compatible samples are available.", "Dataset metadata plus local path, format, schema, coverage and checksum.", "Authorized local data under AGRIFM_ASSET_ROOT", False, True),
+                    "imagery": ("Import verified imagery that covers the study AOI.", "Models must receive aligned, quality-controlled imagery.", "Georeferenced imagery with sensor, bands, CRS, nodata and quality masks.", "Authorized Copernicus access, another approved provider, or local data", False, True),
+                    "labels": ("Provide task-compatible ground-truth labels for the selected crop and region.", "Metrics are only meaningful when reference labels match the evaluation task.", "Versioned labels with class schema, source, quality and spatial coverage.", "Authorized field survey or task-compatible published dataset", False, True),
+                    "aoi": ("Register a research-approved study polygon for this region.", "A centroid or rough bounding box is not a verified evaluation boundary.", "GeoJSON Polygon/MultiPolygon in WGS84 longitude/latitude coordinates.", "Approved state/district boundary or owner-provided field AOI", False, True),
+                    "split": ("Create a saved split with sample IDs and spatial block IDs.", "Geographic leakage can inflate test performance.", "Split JSON with train/validation/test, block IDs and a recorded seed.", "Dataset validation and the approved spatial protocol", True, True),
+                    "leakage": ("Run the spatial-block leakage validator after split assignment.", "A leaking test set yields invalid and overly optimistic results.", "Each spatial block must be assigned to exactly one split.", "Built-in spatial split validator", True, False),
+                    "runtime": ("Install the missing CPU ML dependencies listed in requirements-ml.txt.", "The supported inference runtime must be available to reproduce predictions.", "Pinned PyTorch, torchvision, NumPy and rasterio versions.", "Project requirements-ml.txt", True, False),
+                }
+                components["adapter"] = {
+                    "exists": False, "hash_verified": None, "status": "missing",
+                    "reason": f"No task-specific segmentation adapter is registered for {model['name']}.",
+                }
+                components["dataset"] = {
+                    "exists": False, "hash_verified": None, "status": "blocked",
+                    "reason": "No registered dataset is verified as compatible with this five-crop task and region.",
+                }
+                components["aoi"] = {
+                    "exists": False, "hash_verified": None, "status": "missing",
+                    "reason": "No approved GeoJSON study polygon is registered for this region.",
+                }
+                components["leakage"] = {
+                    "exists": False, "hash_verified": None, "status": "blocked",
+                    "reason": "Leakage checks cannot pass until validated spatial split assignments exist.",
+                }
+                components["model"] = {
+                    "exists": bool(model.get("id")), "hash_verified": None,
+                    "status": "present" if model.get("id") else "missing",
+                    "reason": "Selected model is identified in the project registry.",
+                }
+                components["evaluation_config"] = {
+                    "exists": False, "hash_verified": None, "status": "blocked",
+                    "reason": "No owner-approved task, label schema, metric configuration and split protocol are bound to an evaluation manifest.",
+                }
+                # A complete locally imported collection should be reflected in
+                # readiness, while crop/state coverage remains explicit and AOI,
+                # season, split, and model-head checks remain separate blockers.
+                for dataset in imported_datasets:
+                    coverage_states = dataset.get("coverage_states") or []
+                    supported_crops = dataset.get("supported_crops") or []
+                    state_match = region.get("state", "").casefold() in {
+                        str(value).casefold() for value in coverage_states
+                    }
+                    crop_match = crop.casefold() in {
+                        str(value).casefold() for value in supported_crops
+                    }
+                    if not state_match:
+                        continue
+                    components["imagery"] = {
+                        "exists": True, "hash_verified": True, "status": "present",
+                        "reason": (f"Verified Sentinel-2 chips are present for {region['state']} in "
+                                   f"{dataset.get('version')}; match the selected AOI and season before evaluation."),
+                    }
+                    if crop_match:
+                        components["labels"] = {
+                            "exists": True, "hash_verified": True, "status": "present",
+                            "reason": (f"{dataset.get('name', 'Imported dataset')} contains {crop} field labels "
+                                       f"for {region['state']}; validate exact AOI and season coverage and make a new spatial split."),
+                        }
+                        components["dataset"] = {
+                            "exists": True, "hash_verified": True, "status": "present",
+                            "reason": (f"{dataset.get('name', 'Imported dataset')} is locally registered for "
+                                       f"{crop} in {region['state']}; select and validate its manifest in the study workflow."),
+                        }
+                    else:
+                        crop_list = ", ".join(str(value) for value in supported_crops)
+                        components["labels"] = {
+                            "exists": True, "hash_verified": True, "status": "blocked",
+                            "reason": (f"{dataset.get('name', 'Imported dataset')} covers {region['state']} but has no "
+                                       f"{crop} ground-truth class. Available classes are: {crop_list}. Use a supported crop "
+                                       "or register a separately verified dataset with this class."),
+                        }
+                        components["dataset"] = {
+                            "exists": True, "hash_verified": True, "status": "blocked",
+                            "reason": (f"{dataset.get('name', 'Imported dataset')} is present, but it does not provide "
+                                       f"the selected {crop} task. Available classes are: {crop_list}."),
+                        }
+                    break
+                for key, component in components.items():
+                    (what, why, required, source, automatic, manual) = guidance[key]
+                    component.update({
+                        "what_is_missing": component.get("reason"),
+                        "why_it_matters": why,
+                        "required_format": required,
+                        "source": source,
+                        "resolution": what,
+                        "can_resolve_automatically": automatic,
+                        "manual_verification_required": manual,
+                    })
+                blockers = [component["reason"] for component in components.values()
+                            if component.get("status") != "present"]
                 items.append({
                     "model_id": model["id"],
                     "model_name": model["name"],
@@ -512,7 +626,10 @@ def build_readiness(
                     "region_name": region["name"],
                     "crop": crop,
                     "components": components,
-                    "ready": all(item["status"] == "present" for item in components.values()),
+                    "blocking_reasons": blockers,
+                    "warnings": [],
+                    "readiness_status": "READY" if not blockers else "BLOCKED",
+                    "ready": not blockers,
                 })
     return {
         "asset_root": str(root),

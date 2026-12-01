@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "purpose": "public benchmark sample only",
+  "source": "Microsoft Planetary Computer Sentinel-2 L2A",
+  "period": {
+    "start": "2025-10-01",
+    "end": "2026-04-30"
+  },
+  "cloud_cover_below_percent": 20,
+  "acquired_at": "2026-11-23T21:36:34.188588+00:00",
+  "items": [
+    {
+      "region_id": "punjab",
+      "region_name": "Punjab",
+      "approximate_bbox": [
+        75.1,
+        31.0,
+        75.35,
+        31.25
+      ],
+      "stac_item_id": "S2C_MSIL2A_20260426T053641_R005_T43REQ_20260426T101812",
+      "datetime": "2026-04-26T05:36:41.025000Z",
+      "cloud_cover_percent": 0.001439,
+      "stac_link": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2C_MSIL2A_20260426T053641_R005_T43REQ_20260426T101812",
+      "warning": null,
+      "status": "downloaded",
+      "file": "ml/data/sentinel2_samples/punjab/S2C_MSIL2A_20260426T053641_R005_T43REQ_20260426T101812_B02-B03-B04-B08.tif",
+      "sha256": "6aa41d53baeb0f81daa76e7245c84fb52d2544bc6ed5e481118c37c026dc1a8b",
+      "bands": [
+        "B02",
+        "B03",
+        "B04",
+        "B08"
+      ],
+      "size_bytes": 39416623
+    },
+    {
+      "region_id": "up",
+      "region_name": "Western Uttar Pradesh",
+      "approximate_bbox": [
+        77.1,
+        28.5,
+        77.35,
+        28.75
+      ],
+      "stac_item_id": "S2B_MSIL2A_20260428T052639_R105_T43RGM_20260428T091040",
+      "datetime": "2026-04-28T05:26:39.024000Z",
+      "cloud_cover_percent": 2.013832,
+      "stac_link": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20260428T052639_R105_T43RGM_20260428T091040",
+      "warning": "Approximate location only; the project AOI remains unapproved.",
+      "status": "downloaded",
+      "file": "ml/data/sentinel2_samples/up/S2B_MSIL2A_20260428T052639_R105_T43RGM_20260428T091040_B02-B03-B04-B08.tif",
+      "sha256": "8bb02f5b6aec47d98cce2ec3948a0c95e4aaacc26ea40a7bebb6f6e3d03c34d4",
+      "bands": [
+        "B02",
+        "B03",
+        "B04",
+        "B08"
+      ],
+      "size_bytes": 44943885
+    },
+    {
+      "region_id": "maharashtra",
+      "region_name": "Maharashtra",
+      "approximate_bbox": [
+        74.65,
+        19.2,
+        74.9,
+        19.45
+      ],
+      "stac_item_id": "S2B_MSIL2A_20260428T052639_R105_T43QDB_20260428T091040",
+      "datetime": "2026-04-28T05:26:39.024000Z",
+      "cloud_cover_percent": 2.656743,
+      "stac_link": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20260428T052639_R105_T43QDB_20260428T091040",
+      "warning": null,
+      "status": "downloaded",
+      "file": "ml/data/sentinel2_samples/maharashtra/S2B_MSIL2A_20260428T052639_R105_T43QDB_20260428T091040_B02-B03-B04-B08.tif",
+      "sha256": "4e77d8a35ab283df7ebc08912e08653b4fb40697b7d89dec54e26af358f29fa1",
+      "bands": [
+        "B02",
+        "B03",
+        "B04",
+        "B08"
+      ],
+      "size_bytes": 44021725
+    },
+    {
+      "region_id": "karnataka",
+      "region_name": "Karnataka",
+      "approximate_bbox": [
+        75.2,
+        15.2,
+        75.45,
+        15.45
+      ],
+      "stac_item_id": "S2B_MSIL2A_20260425T051649_R062_T43PET_20260425T090500",
+      "datetime": "2026-04-25T05:16:49.024000Z",
+      "cloud_cover_percent": 0.703844,
+      "stac_link": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20260425T051649_R062_T43PET_20260425T090500",
+      "warning": null,
+      "status": "downloaded",
+      "file": "ml/data/sentinel2_samples/karnataka/S2B_MSIL2A_20260425T051649_R062_T43PET_20260425T090500_B02-B03-B04-B08.tif",
+      "sha256": "1e0bca454441c7bc90bae0f52abe35511b797cafb1ae33c35861ad63a225228f",
+      "bands": [
+        "B02",
+        "B03",
+        "B04",
+        "B08"
+      ],
+      "size_bytes": 26894419
+    },
+    {
+      "region_id": "bihar",
+      "region_name": "Bihar",
+      "approximate_bbox": [
+        85.0,
+        25.25,
+        85.25,
+        25.5
+      ],
+      "stac_item_id": "S2B_MSIL2A_20260429T045659_R119_T45RUJ_20260429T084142",
+      "datetime": "2026-04-29T04:56:59.024000Z",
+      "cloud_cover_percent": 1.56474,
+      "stac_link": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20260429T045659_R119_T45RUJ_20260429T084142",
+      "warning": null,
+      "status": "downloaded",
+      "file": "ml/data/sentinel2_samples/bihar/S2B_MSIL2A_20260429T045659_R119_T45RUJ_20260429T084142_B02-B03-B04-B08.tif",
+      "sha256": "5fff5d37b2f66cc91b3c1b77139631493574a4c24d066e8347182e0e573af22a",
+      "bands": [
+        "B02",
+        "B03",
+        "B04",
+        "B08"
+      ],
+      "size_bytes": 24484099
+    }
+  ],
+  "disclaimer": "Approximate regional center samples only. These files are not approved AOIs, task-compatible labels, or evidence of model performance."
+}

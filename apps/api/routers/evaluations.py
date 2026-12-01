@@ -7,35 +7,51 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from apps.api import main as core
+from apps.api.asset_inventory import build_readiness
 from apps.api.db import connect
-from apps.api.routers.catalog import create_run
+from apps.api.routers.catalog import create_run, get_runs
 
 
 router = APIRouter()
 
 
 @router.post("/api/evaluations/jobs")
-def create_evaluation_job(request: core.RunRequest) -> dict[str, Any]:
-    run = create_run(request)
+def create_evaluation_job(request: core.RunRequest, run_id: str | None = Query(default=None)) -> dict[str, Any]:
+    if run_id:
+        run = next((item for item in get_runs() if item["id"] == run_id), None)
+        if not run:
+            raise HTTPException(status_code=404, detail="Saved comparison run not found.")
+        if (run["region_id"] != request.region_id or run["crop"] != request.crop
+                or run["dataset_id"] != request.dataset_id or run["model_ids"] != request.model_ids):
+            raise HTTPException(status_code=409, detail="Evaluation context does not match the saved comparison.")
+    else:
+        run = create_run(request)
     job_id = str(uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
-    detail = (
-        "Evaluation blocked: no verified evaluation manifest, task-compatible labels, imagery chips, "
-        "or saved spatial split are available. No model was loaded and no metrics were calculated."
-    )
+    readiness = build_readiness(core.MODELS, core.REGIONS, core.CROPS)
+    selected = [item for item in readiness["items"] if item["model_id"] in request.model_ids
+        and item["region_id"] == request.region_id and item["crop"] == request.crop]
+    blockers = list(dict.fromkeys(reason for item in selected for reason in item["blocking_reasons"]))
+    detail = "Evaluation blocked. " + " ".join(blockers) + " No model was loaded and no metrics were calculated."
+    readiness_report = {
+        "status": "BLOCKED", "selected_models": request.model_ids, "region_id": request.region_id,
+        "crop": request.crop, "dataset_id": request.dataset_id, "items": selected,
+        "blocking_reasons": blockers, "warnings": [],
+    }
     provenance = request.provenance.model_dump(mode="json", exclude_none=True) if request.provenance else None
     with closing(connect()) as conn:
         conn.execute(
             """INSERT INTO evaluation_jobs
                (id, run_id, status, created_at, completed_at, manifest_json, result_json, detail, provenance_json)
-               VALUES (?, ?, 'blocked', ?, NULL, NULL, ?, ?, ?)""",
+               VALUES (?, ?, 'blocked', ?, NULL, ?, ?, ?, ?)""",
             (
                 job_id,
                 run["id"],
                 created_at,
+                json.dumps({"readiness_report": readiness_report}),
                 json.dumps(core.unevaluated_results(request.model_ids)),
                 detail,
                 json.dumps(provenance) if provenance else None,
@@ -48,9 +64,10 @@ def create_evaluation_job(request: core.RunRequest) -> dict[str, Any]:
         "status": "blocked",
         "created_at": created_at,
         "completed_at": None,
-        "manifest": None,
+        "manifest": {"readiness_report": readiness_report},
         "results": core.unevaluated_results(request.model_ids),
         "detail": detail,
+        "readiness": readiness_report,
         "provenance_status": "declared_unverified" if provenance else "not_recorded",
     }
 
@@ -69,6 +86,8 @@ def get_evaluation_jobs() -> list[dict[str, Any]]:
             "created_at": row["created_at"],
             "completed_at": row["completed_at"],
             "manifest": json.loads(row["manifest_json"]) if row["manifest_json"] else None,
+            "readiness": (json.loads(row["manifest_json"]).get("readiness_report")
+                if row["manifest_json"] else None),
             "results": json.loads(row["result_json"]) if row["result_json"] else [],
             "detail": row["detail"],
             "provenance_status": "declared_unverified" if row["provenance_json"] else "not_recorded",
@@ -77,73 +96,107 @@ def get_evaluation_jobs() -> list[dict[str, Any]]:
     ]
 
 
+@router.get("/api/evaluations/jobs/{job_id}")
+def get_evaluation_job(job_id: str) -> dict[str, Any]:
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT * FROM evaluation_jobs WHERE id = ?", (job_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Evaluation job not found.")
+    manifest = json.loads(row["manifest_json"]) if row["manifest_json"] else None
+    return {
+        "id": row["id"], "run_id": row["run_id"], "status": row["status"],
+        "created_at": row["created_at"], "completed_at": row["completed_at"],
+        "manifest": manifest, "readiness": manifest.get("readiness_report") if manifest else None,
+        "results": json.loads(row["result_json"]) if row["result_json"] else [],
+        "detail": row["detail"],
+        "provenance_status": "declared_unverified" if row["provenance_json"] else "not_recorded",
+    }
+
+
+@router.post("/api/evaluations/jobs/{job_id}/cancel")
+def cancel_evaluation_job(job_id: str) -> dict[str, Any]:
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT * FROM evaluation_jobs WHERE id = ?", (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Evaluation job not found.")
+        if row["status"] in {"completed", "failed", "cancelled"}:
+            raise HTTPException(status_code=409, detail=f"A {row['status']} job cannot be cancelled.")
+        detail = "Job cancelled before inference. No model was loaded and no metrics were calculated."
+        conn.execute("UPDATE evaluation_jobs SET status = 'cancelled', completed_at = ?, detail = ? WHERE id = ?",
+            (datetime.now(timezone.utc).isoformat(), detail, job_id))
+        conn.commit()
+    return get_evaluation_job(job_id)
+
+
 @router.post("/api/evaluations/jobs/{job_id}/execute")
 def execute_evaluation_job(job_id: str) -> dict[str, Any]:
     with closing(connect()) as conn:
         row = conn.execute("SELECT * FROM evaluation_jobs WHERE id = ?", (job_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Evaluation job not found.")
+    if row["status"] in {"completed", "failed", "cancelled"}:
+        raise HTTPException(status_code=409, detail=f"A {row['status']} evaluation job cannot be executed again.")
 
+    stored = json.loads(row["manifest_json"]) if row["manifest_json"] else {}
+    manifest = stored
     manifest_path = os.environ.get("AGRIFM_EVALUATION_MANIFEST")
     if not manifest_path:
-        detail = (
-            "Evaluation blocked: AGRIFM_EVALUATION_MANIFEST is not configured. "
-            "Task-compatible labels, imagery chips, and a saved spatial split are unavailable."
-        )
+        blockers = (stored.get("readiness_report") or {}).get("blocking_reasons", [])
+        detail = "Evaluation remains blocked. " + " ".join(blockers)
+        detail += " AGRIFM_EVALUATION_MANIFEST is not configured; no inference was run."
     else:
-        path = Path(manifest_path)
+        path = Path(manifest_path).expanduser()
         if not path.is_absolute():
             path = core.ROOT / path
-        if not path.is_file():
-            detail = f"Evaluation blocked: manifest not found at {path}."
+        path = path.resolve()
+        asset_root = Path(os.environ.get("AGRIFM_ASSET_ROOT", core.ROOT)).expanduser().resolve()
+        if not path.is_relative_to(asset_root):
+            detail = "Evaluation blocked: the manifest must be inside AGRIFM_ASSET_ROOT."
+        elif not path.is_file():
+            detail = f"Evaluation blocked: manifest not found at {path.name}."
         else:
             try:
-                manifest = json.loads(path.read_text(encoding="utf-8"))
+                configured_manifest = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
+                configured_manifest = None
                 detail = f"Evaluation blocked: manifest could not be read: {error}"
-                manifest = None
-            if manifest is not None:
-                required = {
-                    "dataset_path",
-                    "labels_path",
-                    "split_path",
-                    "models",
-                    "metric_config",
-                    "code_revision",
-                    "hardware_runtime",
-                }
-                missing = sorted(required - set(manifest))
+            if configured_manifest is not None and not isinstance(configured_manifest, dict):
+                detail = "Evaluation blocked: manifest root must be a JSON object."
+                configured_manifest = None
+            if configured_manifest is not None:
+                required = {"dataset_path", "labels_path", "split_path", "models", "metric_config", "code_revision", "hardware_runtime"}
+                missing = sorted(required - set(configured_manifest))
                 if missing:
                     detail = f"Evaluation blocked: manifest fields missing: {', '.join(missing)}."
                 else:
-                    asset_paths = [
-                        manifest["dataset_path"],
-                        manifest["labels_path"],
-                        manifest["split_path"],
-                        *[value for value in manifest["models"].values() if isinstance(value, str)],
-                    ]
+                    asset_paths = [configured_manifest["dataset_path"], configured_manifest["labels_path"], configured_manifest["split_path"]]
+                    if not isinstance(configured_manifest["models"], dict):
+                        detail = "Evaluation blocked: models must map selected model IDs to checkpoint paths."
+                        asset_paths = []
+                    else:
+                        asset_paths.extend(value for value in configured_manifest["models"].values() if isinstance(value, str))
+                        detail = ""
                     missing_assets = []
                     for asset in asset_paths:
-                        candidate = Path(asset)
+                        candidate = Path(asset).expanduser()
                         if not candidate.is_absolute():
                             candidate = path.parent / candidate
-                        if not candidate.is_file():
-                            missing_assets.append(asset)
+                        candidate = candidate.resolve()
+                        if not candidate.is_relative_to(asset_root):
+                            missing_assets.append(f"{asset} (outside AGRIFM_ASSET_ROOT)")
+                        elif not candidate.is_file():
+                            missing_assets.append(str(asset))
                     if missing_assets:
-                        detail = (
-                            "Evaluation blocked: authorized assets missing: "
-                            + ", ".join(missing_assets)
-                        )
-                    else:
-                        detail = (
-                            "Evaluation blocked: assets and manifest passed inventory validation, "
-                            "but no supported model inference backend is implemented in this checkout."
-                        )
-                        manifest["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-                        manifest["observed_status"] = "inventory_validated"
+                        detail = "Evaluation blocked: required files are missing or outside the configured asset root: " + ", ".join(missing_assets)
+                    elif not detail:
+                        detail = ("Evaluation blocked: manifest and files passed inventory checks, but no supported "
+                                  "segmentation adapter is registered for this task. No inference was run.")
+                        configured_manifest["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                        configured_manifest["observed_status"] = "inventory_validated"
+                        manifest = {**stored, "evaluation_manifest": configured_manifest}
 
     completed_at = datetime.now(timezone.utc).isoformat()
-    manifest_json = json.dumps(manifest) if "manifest" in locals() and manifest is not None else None
+    manifest_json = json.dumps(manifest)
     with closing(connect()) as conn:
         conn.execute(
             """UPDATE evaluation_jobs
@@ -159,6 +212,7 @@ def execute_evaluation_job(job_id: str) -> dict[str, Any]:
         "created_at": row["created_at"],
         "completed_at": completed_at,
         "manifest": json.loads(manifest_json) if manifest_json else None,
+        "readiness": json.loads(manifest_json).get("readiness_report"),
         "results": json.loads(row["result_json"]) if row["result_json"] else [],
         "detail": detail,
         "provenance_status": "declared_unverified" if row["provenance_json"] else "not_recorded",

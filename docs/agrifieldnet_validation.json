@@ -1,0 +1,142 @@
+{
+  "dataset_id": "agrifieldnet-competition-v1.0",
+  "valid_structure": true,
+  "inventory_objects": 17644,
+  "raster_objects": 17641,
+  "readable_rasters": 17641,
+  "source_tiles": 1217,
+  "expected_source_bands_per_tile": [
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "B05",
+    "B06",
+    "B07",
+    "B08",
+    "B09",
+    "B11",
+    "B12",
+    "B8A"
+  ],
+  "incomplete_source_band_groups": {},
+  "raster_profiles": [
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32644",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata": 0.0,
+      "file_count": 9372
+    },
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32643",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata": 0.0,
+      "file_count": 2988
+    },
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32645",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata": 0.0,
+      "file_count": 2244
+    },
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32644",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint16"
+      ],
+      "nodata": 0.0,
+      "file_count": 1962
+    },
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32643",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint16"
+      ],
+      "nodata": 0.0,
+      "file_count": 591
+    },
+    {
+      "width": 256,
+      "height": 256,
+      "bands": 1,
+      "crs": "EPSG:32645",
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "dtypes": [
+        "uint16"
+      ],
+      "nodata": 0.0,
+      "file_count": 484
+    }
+  ],
+  "training_label_files_read": 1165,
+  "training_field_id_files": 1165,
+  "training_mask_pixel_counts_by_id": {
+    "0": 76161212,
+    "1": 75118,
+    "2": 46818,
+    "3": 2883,
+    "4": 36397,
+    "5": 531,
+    "6": 5820,
+    "8": 3150,
+    "9": 8773,
+    "13": 3503,
+    "14": 678,
+    "15": 886,
+    "16": 261,
+    "36": 3410
+  },
+  "unexpected_training_label_ids": [],
+  "test_field_id_files": 707,
+  "grid_alignment_issues": [],
+  "read_errors": [],
+  "ground_truth_caution": "Only *_labels_train_* rasters are class masks; *_field_ids rasters are grouping IDs. Test field ID rasters do not provide test class truth.",
+  "notes": [
+    "A valid raster inventory does not itself establish that the benchmark split is spatially independent.",
+    "The raster profile summary is grouped by complete geospatial metadata; class 0/no-data pixels are retained in counts."
+  ]
+}

@@ -24,7 +24,7 @@
   --amber-bg: rgba(217, 119, 6, 0.15);
   --ink: #F8FAFC;
   --text-secondary: #94A3B8;
-  --muted: #64748B;
+  --muted: #94A3B8;
 }
 
 * {
@@ -51,13 +51,23 @@ button {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 2px solid #22C55E;
+  outline: 2px solid #86EFAC;
   outline-offset: 2px;
 }
+
+.sidebar button:focus-visible { outline-color: #FDE047; }
 
 .app-shell {
   min-height: 100vh;
   background: var(--bg);
+}
+
+.loading-state {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  color: #E2E8F0;
+  background: #1C2328;
+  border-radius: 8px;
 }
 
 /* Sidebar */
@@ -71,6 +81,9 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   padding: 24px 16px 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .brand {
@@ -120,6 +133,7 @@ input:focus-visible {
   font-size: 15px;
   font-weight: 600;
   color: #F8FAFC;
+  overflow-wrap: anywhere;
 }
 
 .project-card small {
@@ -320,7 +334,7 @@ input:focus-visible {
 }
 
 .crumb-slash {
-  color: #64748B;
+  color: #94A3B8;
 }
 
 .top-actions {
@@ -898,7 +912,7 @@ input:focus-visible {
 }
 
 .chart-tick {
-  fill: #64748B;
+  fill: #94A3B8;
   font: 10px "Inter", sans-serif;
 }
 
@@ -919,7 +933,7 @@ input:focus-visible {
   transform: rotate(-90deg) translateX(-100%);
   transform-origin: top left;
   font-size: 10px;
-  color: #64748B;
+  color: #94A3B8;
 }
 
 .chart-legend {
@@ -993,7 +1007,7 @@ input:focus-visible {
 }
 
 .empty-chart svg {
-  color: #64748B;
+  color: #94A3B8;
 }
 
 .empty-chart > strong {
@@ -1019,7 +1033,7 @@ table {
 
 th {
   text-align: left;
-  color: #64748B;
+  color: #94A3B8;
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -1557,7 +1571,7 @@ tbody tr:hover td {
   border-radius: 14px;
   background: #141A1E;
   border: 1px solid #2A343D;
-  color: #64748B;
+  color: #94A3B8;
   display: grid;
   place-items: center;
 }
@@ -1795,7 +1809,7 @@ tbody tr:hover td {
 
 .model-facts small {
   font-size: 11px;
-  color: #64748B;
+  color: #94A3B8;
 }
 
 .model-facts strong {
@@ -1877,7 +1891,7 @@ tbody tr:hover td {
 .data-status i {
   height: 7px;
   width: 7px;
-  background: #64748B;
+  background: #94A3B8;
   border-radius: 50%;
 }
 
@@ -1940,7 +1954,7 @@ tbody tr:hover td {
 
 .info-card > span {
   display: block;
-  color: #64748B;
+  color: #94A3B8;
   font-size: 11px;
   margin-top: 12px;
 }
@@ -2155,7 +2169,7 @@ tbody tr:hover td {
 .credit-people small {
   display: block;
   font-size: 10px;
-  color: #64748B;
+  color: #94A3B8;
   letter-spacing: 0.08em;
   font-weight: 700;
   margin-bottom: 4px;
@@ -2169,7 +2183,7 @@ tbody tr:hover td {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: #64748B;
+  color: #94A3B8;
   font-size: 12px;
   line-height: 1.55;
 }

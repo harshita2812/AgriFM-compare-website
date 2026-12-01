@@ -1,20 +1,24 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
 import joblib
+import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report
-from sklearn.model_selection import train_test_split
+from sklearn.dummy import DummyClassifier
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DATASET = Path(r"C:\Users\HARSHITA\Downloads\crop_dataset_rag_ready.json")
+DATA_ROOT = Path(os.environ.get("AGRIFM_DATA_ROOT", ROOT / "ml" / "data"))
+DEFAULT_DATASET = DATA_ROOT / "crop_dataset_rag_ready.json"
 DEFAULT_ARTIFACT = ROOT / "ml" / "artifacts" / "crop_recommendation.joblib"
 
 PATTERNS = {
@@ -57,22 +61,26 @@ def main() -> None:
     args = parser.parse_args()
 
     features, labels = load_dataset(args.dataset)
-    x_train, x_test, y_train, y_test = train_test_split(
-        features, labels, test_size=0.2, random_state=args.seed, stratify=labels
-    )
-
     model = Pipeline([
         ("scale", StandardScaler()),
         ("classifier", RandomForestClassifier(
             n_estimators=300,
             random_state=args.seed,
-            n_jobs=-1,
+            n_jobs=1,
             class_weight="balanced",
         )),
     ])
-    model.fit(x_train, y_train)
-    predictions = model.predict(x_test)
-    accuracy = accuracy_score(y_test, predictions)
+    folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=args.seed)
+    model_scores = cross_val_score(model, features, labels, cv=folds, scoring="accuracy", n_jobs=1)
+    majority_scores = cross_val_score(
+        DummyClassifier(strategy="most_frequent"), features, labels,
+        cv=folds, scoring="accuracy", n_jobs=1,
+    )
+    random_scores = cross_val_score(
+        DummyClassifier(strategy="stratified", random_state=args.seed), features, labels,
+        cv=folds, scoring="accuracy", n_jobs=1,
+    )
+    model.fit(features, labels)
 
     args.artifact.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, args.artifact)
@@ -80,18 +88,34 @@ def main() -> None:
         "model_type": "RandomForestClassifier",
         "feature_names": list(PATTERNS),
         "classes": sorted(set(labels)),
-        "dataset": str(args.dataset),
+        "dataset": "crop_dataset_rag_ready.json",
+        "dataset_source": "https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset",
+        "source_license_status": "declared_unverified",
+        "source_license_note": "Kaggle page license metadata could not be retrieved from this environment; verify before redistribution or reuse.",
+        "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
         "dataset_rows": len(labels),
-        "test_rows": len(y_test),
+        "dataset_size_bytes": args.dataset.stat().st_size,
+        "evaluation": {
+            "method": "5-fold stratified cross-validation",
+            "seed": args.seed,
+            "scoring": "accuracy",
+            "fold_scores": [float(value) for value in model_scores],
+            "mean": float(np.mean(model_scores)),
+            "std": float(np.std(model_scores, ddof=1)),
+            "baselines": {
+                "majority_class": {"fold_scores": [float(value) for value in majority_scores], "mean": float(np.mean(majority_scores)), "std": float(np.std(majority_scores, ddof=1))},
+                "stratified_random": {"fold_scores": [float(value) for value in random_scores], "mean": float(np.mean(random_scores)), "std": float(np.std(random_scores, ddof=1))},
+            },
+            "status": "experimental; source license and derived-file provenance unverified",
+            "field_accuracy": None,
+        },
         "seed": args.seed,
-        "accuracy": accuracy,
     }
     args.artifact.with_suffix(".json").write_text(
         json.dumps(metadata, indent=2), encoding="utf-8"
     )
 
     print(json.dumps(metadata, indent=2))
-    print(classification_report(y_test, predictions))
 
 
 if __name__ == "__main__":

@@ -53,6 +53,32 @@ datasets = Table(
     Column("type", Text, nullable=False),
     Column("status", Text, nullable=False),
     Column("is_demo", Boolean, nullable=False, default=True, server_default="true"),
+    Column("metadata_json", json_type, nullable=False, default="{}", server_default="{}"),
+)
+
+aois = Table(
+    "aois",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("geometry_json", json_type, nullable=False),
+    Column("metadata_json", json_type, nullable=False),
+    Column("area_km2", Float, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+spatial_splits = Table(
+    "spatial_splits",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("dataset_id", String, ForeignKey("datasets.id"), nullable=False),
+    Column("aoi_id", String, ForeignKey("aois.id"), nullable=False),
+    Column("method", Text, nullable=False),
+    Column("seed", String, nullable=False),
+    Column("assignments_json", json_type, nullable=False),
+    Column("validation_json", json_type, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
 runs = Table(
@@ -131,6 +157,8 @@ TABLES = (
     models,
     regions,
     datasets,
+    aois,
+    spatial_splits,
     runs,
     data_sources,
     data_assets,

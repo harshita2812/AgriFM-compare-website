@@ -1,5 +1,6 @@
 import "../../../src/styles.css";
 import "./provenance.css";
+import "./dashboard-theme.css";
 
 export const metadata = {
   title: "AgriFM Compare — Model evaluation for Indian agriculture",

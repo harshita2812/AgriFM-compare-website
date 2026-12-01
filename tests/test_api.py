@@ -49,7 +49,9 @@ class ApiIntegrationTests(unittest.TestCase):
             cls.postgres_schema = None
             env.pop("AGRIFM_DB_SCHEMA", None)
             env["AGRIFM_DB_PATH"] = str(Path(cls.temp_dir.name) / "test.sqlite3")
-        env.pop("AGRIFM_ASSET_ROOT", None)
+        cls.asset_root = Path(cls.temp_dir.name) / "assets"
+        cls.asset_root.mkdir()
+        env["AGRIFM_ASSET_ROOT"] = str(cls.asset_root)
         cls.server = subprocess.Popen(
             [
                 sys.executable,
@@ -106,7 +108,12 @@ class ApiIntegrationTests(unittest.TestCase):
             with urlopen(request, timeout=3) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
-            return error.code, json.loads(error.read().decode("utf-8"))
+            body = error.read().decode("utf-8", errors="replace")
+            try:
+                detail = json.loads(body)
+            except json.JSONDecodeError:
+                detail = {"detail": body}
+            return error.code, detail
 
     def test_seeded_catalogs_are_marked_as_demo_and_have_no_scores(self):
         for path in ("/api/models", "/api/regions", "/api/datasets"):
@@ -114,7 +121,10 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertTrue(records)
             for record in records:
-                self.assertIs(record.get("is_demo"), True, path)
+                if path == "/api/datasets" and record["id"] == "test-local-dataset":
+                    self.assertIs(record.get("is_demo"), False, path)
+                else:
+                    self.assertIs(record.get("is_demo"), True, path)
         _, models = self.request("GET", "/api/models")
         for model in models:
             self.assertNotIn("values", model)
@@ -141,9 +151,26 @@ class ApiIntegrationTests(unittest.TestCase):
                 self.assertIs(result.get("is_demo"), True)
                 for metric in ("accuracy", "f1", "iou", "kappa", "latency"):
                     self.assertIsNone(result.get(metric), f"{metric} must be unevaluated")
-        _, dashboard = self.request("GET", "/api/dashboard")
+        dashboard_status, dashboard = self.request("GET", "/api/dashboard")
+        self.assertEqual(dashboard_status, 200, dashboard)
         self.assertIs(dashboard.get("is_demo"), True)
         self.assertIsNone(dashboard["top_f1"])
+        self.assertEqual(dashboard["real_evaluation_count"], 0)
+        self.assertEqual(dashboard["demo_run_count"], dashboard["run_count"])
+        synthetic_model = dashboard["experimental_models"]["synthetic_crop_type"]
+        self.assertEqual(synthetic_model["status"], "synthetic data, not validated")
+        self.assertFalse(synthetic_model["selectable"])
+
+    def test_crop_recommendation_rejects_out_of_training_range_soil_values(self):
+        payload = {
+            "nitrogen": 90, "phosphorus": 42, "potassium": 43,
+            "temperature": 24, "humidity": 82, "ph": 6.5, "rainfall": 200,
+        }
+        for key, invalid in (("nitrogen", 141), ("ph", 15), ("temperature", 50)):
+            request = dict(payload)
+            request[key] = invalid
+            status, body = self.request("POST", "/api/crop/recommend", request)
+            self.assertEqual(status, 422, body)
 
     def test_crop_catalog_is_marked_as_demo(self):
         status, crops = self.request("GET", "/api/crops")
@@ -180,15 +207,102 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(readiness["items"]), 4 * 5 * 5)
         item = readiness["items"][0]
-        self.assertEqual(
-            set(item["components"]),
-            {"checkpoint", "imagery", "labels", "split", "runtime"},
-        )
+        self.assertEqual(set(item["components"]), {
+            "model", "checkpoint", "adapter", "dataset", "imagery", "labels", "aoi", "split", "leakage", "runtime", "evaluation_config"
+        })
         self.assertFalse(item["ready"])
+        self.assertEqual(item["readiness_status"], "BLOCKED")
+        self.assertTrue(item["blocking_reasons"])
         self.assertEqual(item["components"]["imagery"]["status"], "missing")
         self.assertTrue(item["components"]["imagery"]["reason"])
+        self.assertTrue(item["components"]["imagery"]["required_format"])
+        self.assertTrue(item["components"]["imagery"]["resolution"])
         self.assertEqual(item["components"]["labels"]["status"], "blocked")
         self.assertTrue(item["components"]["labels"]["reason"])
+
+    def test_dataset_registration_validation_and_search(self):
+        import hashlib
+
+        dataset_file = self.asset_root / "test-labels.geojson"
+        content = json.dumps({"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {"crop": "Wheat"}, "geometry": None}
+        ]})
+        dataset_file.write_text(content, encoding="utf-8")
+        payload = {"id": "test-local-dataset", "name": "Authorized local fixture", "provider": "Test source",
+            "metadata": {"version": "1", "license": "CC-BY-4.0", "data_format": "GeoJSON", "sensor": "Sentinel-2",
+                "label_schema": "crop", "local_path": "test-labels.geojson",
+                "sha256": hashlib.sha256(content.encode()).hexdigest(), "supported_tasks": ["crop mapping"]}}
+        status, record = self.request("POST", "/api/datasets", payload)
+        self.assertEqual(status, 201, record)
+        self.assertFalse(record["is_demo"])
+        status, report = self.request("POST", f"/api/datasets/{record['id']}/validate", {})
+        self.assertEqual(status, 200)
+        self.assertTrue(report["file_verified"])
+        self.assertTrue(report["compatible"])
+        self.assertEqual(report["inspection"]["feature_count"], 1)
+        status, filtered = self.request("GET", "/api/datasets?sensor=Sentinel-2&q=authorized")
+        self.assertEqual(status, 200)
+        self.assertIn(record["id"], {item["id"] for item in filtered})
+        detail_status, detail = self.request("GET", f"/api/datasets/{record['id']}")
+        self.assertEqual(detail_status, 200)
+        self.assertEqual(detail["metadata"]["license"], "CC-BY-4.0")
+        compatibility_status, compatibility = self.request("GET",
+            f"/api/datasets/{record['id']}/compatibility?task=crop%20mapping&crop=Wheat&region_id=punjab&model_id=prithvi&sensor=Sentinel-2&bands=B02,B03")
+        self.assertEqual(compatibility_status, 200)
+        self.assertFalse(compatibility["compatible"])
+        self.assertEqual(compatibility["checks"]["task"], "compatible")
+        self.assertEqual(compatibility["checks"]["sensor"], "compatible")
+        self.assertIn("unverified", compatibility["checks"].values())
+
+    def test_dataset_registration_rejects_path_traversal(self):
+        status, body = self.request("POST", "/api/datasets", {
+            "id": "bad-path-dataset", "name": "Bad path dataset", "provider": "Test",
+            "metadata": {"version": "1", "license": "unknown", "data_format": "CSV", "sensor": "none",
+                "label_schema": "crop", "local_path": "../outside.csv"},
+        })
+        self.assertEqual(status, 422, body)
+
+    def test_aoi_creation_and_spatial_split_are_validated_and_persisted(self):
+        aoi_status, aoi = self.request("POST", "/api/aois", {
+            "name": "Test AOI", "geometry": {"type": "Polygon", "coordinates": [[[75, 30], [76, 30], [76, 31], [75, 31], [75, 30]]]},
+            "metadata": {"region_id": "punjab"},
+        })
+        self.assertEqual(aoi_status, 201, aoi)
+        self.assertGreater(aoi["area_km2"], 1000)
+        self.assertEqual(self.request("GET", "/api/aois")[0], 200)
+        coverage_status, coverage = self.request("GET", f"/api/datasets/sentinel2/compatibility?aoi_id={aoi['id']}")
+        self.assertEqual(coverage_status, 200)
+        self.assertEqual(coverage["checks"]["aoi_coverage"], "unverified")
+        split_status, split = self.request("POST", "/api/splits", {
+            "name": "Test split", "dataset_id": "sentinel2", "aoi_id": aoi["id"], "seed": 42,
+            "samples": [{"sample_id": f"sample-{index}", "spatial_block_id": f"block-{index}",
+                "longitude": 75.1 + (index % 8) * 0.1, "latitude": 30.1 + (index % 8) * 0.1} for index in range(12)],
+        })
+        self.assertEqual(split_status, 201, split)
+        self.assertTrue(split["validation"]["valid"])
+        self.assertEqual(set(split["validation"]["counts"]), {"train", "validation", "test"})
+        self.assertEqual(self.request("GET", "/api/splits")[0], 200)
+        outside_status, _ = self.request("POST", "/api/splits", {
+            "name": "Outside AOI rejected", "dataset_id": "sentinel2", "aoi_id": aoi["id"],
+            "samples": [{"sample_id": f"outside-{index}", "spatial_block_id": f"outside-block-{index}",
+                "longitude": 90, "latitude": 10} for index in range(3)],
+        })
+        self.assertEqual(outside_status, 422)
+
+    def test_invalid_aoi_and_split_leakage_are_rejected(self):
+        status, _ = self.request("POST", "/api/aois", {
+            "name": "Unclosed", "geometry": {"type": "Polygon", "coordinates": [[[1, 1], [2, 1], [2, 2], [1, 2]]]},
+        })
+        self.assertEqual(status, 422)
+        status, _ = self.request("POST", "/api/splits/validate", [
+            {"sample_id": "one", "spatial_block_id": "same", "split": "train"},
+            {"sample_id": "two", "spatial_block_id": "same", "split": "test"},
+        ])
+        self.assertEqual(status, 200)
+        self.assertFalse(self.request("POST", "/api/splits/validate", [
+            {"sample_id": "one", "spatial_block_id": "same", "split": "train"},
+            {"sample_id": "two", "spatial_block_id": "same", "split": "test"},
+        ])[1]["valid"])
 
     def test_weather_asset_absence_is_explicit_and_region_validation_applies(self):
         status, body = self.request("GET", "/api/data/weather/punjab")
@@ -209,7 +323,11 @@ class ApiIntegrationTests(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         self.assertEqual(job["status"], "blocked")
+        self.assertTrue(job["readiness"]["blocking_reasons"])
         self.assertTrue(all(result["f1"] is None for result in job["results"]))
+        detail_status, detail = self.request("GET", f"/api/evaluations/jobs/{job['id']}")
+        self.assertEqual(detail_status, 200)
+        self.assertEqual(detail["readiness"]["status"], "BLOCKED")
         execute_status, executed = self.request("POST", f"/api/evaluations/jobs/{job['id']}/execute")
         self.assertEqual(execute_status, 200)
         self.assertEqual(executed["status"], "blocked")
@@ -217,6 +335,11 @@ class ApiIntegrationTests(unittest.TestCase):
         list_status, jobs = self.request("GET", "/api/evaluations/jobs")
         self.assertEqual(list_status, 200)
         self.assertIn(job["id"], [item["id"] for item in jobs])
+        cancel_status, cancelled = self.request("POST", f"/api/evaluations/jobs/{job['id']}/cancel", {})
+        self.assertEqual(cancel_status, 200)
+        self.assertEqual(cancelled["status"], "cancelled")
+        retry_status, _ = self.request("POST", f"/api/evaluations/jobs/{job['id']}/execute", {})
+        self.assertEqual(retry_status, 409)
 
     def test_new_comparison_persists_without_fabricated_scores(self):
         body = {
@@ -402,6 +525,8 @@ class LegacyDatabaseMigrationTests(unittest.TestCase):
                 port = sock.getsockname()[1]
             env = os.environ.copy()
             env["AGRIFM_DB_PATH"] = str(db_path)
+            env["AGRIFM_ASSET_ROOT"] = str(Path(directory) / "assets")
+            Path(env["AGRIFM_ASSET_ROOT"]).mkdir()
             env.pop("AGRIFM_DB_SCHEMA", None)
             server = subprocess.Popen(
                 [
@@ -421,7 +546,7 @@ class LegacyDatabaseMigrationTests(unittest.TestCase):
             )
             try:
                 base_url = f"http://127.0.0.1:{port}"
-                for _ in range(100):
+                for _ in range(300):
                     if server.poll() is not None:
                         self.fail(f"API server exited with code {server.returncode}")
                     try:
@@ -430,7 +555,7 @@ class LegacyDatabaseMigrationTests(unittest.TestCase):
                     except (URLError, TimeoutError):
                         time.sleep(0.1)
                 else:
-                    self.fail("Migrated API server did not start within 10 seconds")
+                    self.fail("Migrated API server did not start within 30 seconds")
 
                 with urlopen(f"{base_url}/api/models", timeout=3) as response:
                     models = json.loads(response.read().decode("utf-8"))

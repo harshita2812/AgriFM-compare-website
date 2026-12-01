@@ -1,4 +1,5 @@
 import unittest
+import os
 
 from ml.crop_recommendation import predict
 from ml.train_crop_recommendation import load_dataset
@@ -8,7 +9,9 @@ class CropRecommendationTests(unittest.TestCase):
     def test_dataset_loads_all_expected_features(self):
         from pathlib import Path
 
-        dataset = Path(r"C:\Users\HARSHITA\Downloads\crop_dataset_rag_ready.json")
+        dataset = Path(os.environ.get("AGRIFM_DATA_ROOT", Path(__file__).resolve().parents[1] / "ml" / "data")) / "crop_dataset_rag_ready.json"
+        if not dataset.exists():
+            self.skipTest("Set AGRIFM_DATA_ROOT to the locally available benchmark data directory")
         features, labels = load_dataset(dataset)
         self.assertEqual(len(features), 2200)
         self.assertEqual(len(labels), 2200)
@@ -34,6 +37,13 @@ class CropRecommendationTests(unittest.TestCase):
         ])
         self.assertGreaterEqual(result["confidence"], 0)
         self.assertLessEqual(result["confidence"], 1)
+        self.assertEqual(len(result["top_3"]), 3)
+        self.assertTrue(all(0 <= item["probability"] <= 1 for item in result["top_3"]))
+        self.assertEqual(result["model"]["cross_validation"]["method"], "5-fold stratified cross-validation")
+        self.assertIn("majority_class", result["model"]["cross_validation"]["baselines"])
+        self.assertIn("stratified_random", result["model"]["cross_validation"]["baselines"])
+        self.assertIsNone(result["model"]["cross_validation"]["field_accuracy"])
+        self.assertEqual(result["model"]["source_license_status"], "declared_unverified")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ from ml.pipeline.splits import (
     split_sha256,
     write_split_file,
 )
+from ml.geospatial import validate_geojson, validate_spatial_assignments
+from ml.adapters import AdapterUnavailable, get_adapter
 
 
 class MulticlassMetricTests(unittest.TestCase):
@@ -143,6 +145,37 @@ class GeographicSplitTests(unittest.TestCase):
                 self.REGIONS,
                 spatial_folds=2,
             )
+
+
+class AOIAndLeakageValidationTests(unittest.TestCase):
+    def test_geojson_polygon_reports_bounds_and_approximate_area(self):
+        result = validate_geojson({
+            "type": "Polygon",
+            "coordinates": [[[75, 30], [76, 30], [76, 31], [75, 31], [75, 30]]],
+        })
+        self.assertEqual(result["bounds"], [75.0, 30.0, 76.0, 31.0])
+        self.assertGreater(result["area_km2"], 1000)
+        self.assertIn("approximation", result["area_method"])
+
+    def test_invalid_and_unclosed_geojson_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "closed"):
+            validate_geojson({"type": "Polygon", "coordinates": [[[75, 30], [76, 30], [76, 31], [75, 31]]]})
+        with self.assertRaisesRegex(ValueError, "WGS84"):
+            validate_geojson({"type": "Polygon", "coordinates": [[[200, 30], [201, 30], [201, 31], [200, 31], [200, 30]]]})
+        with self.assertRaisesRegex(ValueError, "self-intersects"):
+            validate_geojson({"type": "Polygon", "coordinates": [[[0, 0], [2, 2], [0, 2], [2, 0], [0, 0]]]})
+
+    def test_spatial_block_leakage_is_reported(self):
+        report = validate_spatial_assignments([
+            {"sample_id": "a", "spatial_block_id": "block-1", "split": "train"},
+            {"sample_id": "b", "spatial_block_id": "block-1", "split": "test"},
+        ])
+        self.assertFalse(report["valid"])
+        self.assertEqual(report["leaked_spatial_blocks"], ["block-1"])
+
+    def test_unimplemented_model_task_pair_fails_closed(self):
+        with self.assertRaisesRegex(AdapterUnavailable, "No verified inference adapter"):
+            get_adapter("resnet", "crop-segmentation")
 
 
 if __name__ == "__main__":

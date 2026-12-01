@@ -112,6 +112,7 @@ def _metrics_from_confusion(
     per_class = []
     iou_values = []
     f1_values = []
+    weighted_f1_values = []
 
     for index, (class_id, class_name) in enumerate(zip(class_ids, class_names)):
         true_positive = matrix[index][index]
@@ -129,6 +130,7 @@ def _metrics_from_confusion(
             iou_values.append(iou)
         if f1 is not None:
             f1_values.append(f1)
+            weighted_f1_values.append(f1 * support)
         per_class.append({
             "class_id": class_id,
             "class_name": class_name,
@@ -143,6 +145,7 @@ def _metrics_from_confusion(
         "overall_accuracy": correct / total if total else None,
         "mIoU": sum(iou_values) / len(iou_values) if iou_values else None,
         "macro_f1": sum(f1_values) / len(f1_values) if f1_values else None,
+        "weighted_f1": sum(weighted_f1_values) / total if total else None,
         "class_metrics": per_class,
         "confusion_matrix": matrix,
     }

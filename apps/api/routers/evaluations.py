@@ -72,6 +72,25 @@ def create_evaluation_job(request: core.RunRequest, run_id: str | None = Query(d
     }
 
 
+@router.get("/api/evaluations/baseline/latest")
+def get_latest_agrifieldnet_baseline() -> dict[str, Any]:
+    asset_root = Path(os.environ.get("AGRIFM_ASSET_ROOT", core.ROOT)).expanduser().resolve()
+    reports = sorted(
+        asset_root.glob("evaluations/**/agrifieldnet_spectral_rf_report.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    ) if asset_root.exists() else []
+    if not reports:
+        raise HTTPException(status_code=404, detail="No real AgriFieldNet baseline report is available.")
+    try:
+        report = json.loads(reports[0].read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail=f"The latest baseline report is unreadable: {error}") from error
+    report["report_path"] = str(reports[0])
+    report["report_sha256"] = hashlib.sha256(reports[0].read_bytes()).hexdigest()
+    return report
+
+
 @router.get("/api/evaluations/jobs")
 def get_evaluation_jobs() -> list[dict[str, Any]]:
     with closing(connect()) as conn:

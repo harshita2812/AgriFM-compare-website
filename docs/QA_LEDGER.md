@@ -1,5 +1,15 @@
 # AgriFM Compare QA Ledger
 
+### Phase 7 — independent baseline verification (2026-12-01)
+
+- The current HEAD was verified as c8a2917.
+- A real three-tile field-ID-held-out smoke run produced run ID `0fd2496d-1b40-44fa-a206-c9bd26d3c5ba`.
+- Saved predictions were reloaded and independently recalculated; overall accuracy, macro F1, weighted F1, mIoU, and confusion matrix matched the JSON report.
+- The Joblib artifact reloads with 10 input features and matching SHA-256.
+- Train/test field-ID overlap was zero.
+- The result remains limited to 71 test pixels and is not spatial/regional generalization.
+- The full six-class, five-region foundation-model comparison remains blocked.
+
 ### Phase 6 — real separate baseline execution (2026-12-01)
 
 - Added `ml/pipeline/run_agrifieldnet_baseline.py`, a real Random Forest pixel baseline for the imported AgriFieldNet 13-class release.

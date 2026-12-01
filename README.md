@@ -183,6 +183,16 @@ The latest implementation adds:
 
 ## Dataset, AOI, and split workflows
 
+### Reproducible AgriFieldNet baseline
+
+The existing 13-class Random Forest baseline is separate from the approved six-class, five-region foundation-model study. Run it with the JSON configuration:
+
+```powershell
+.\\.venv\\Scripts\\python.exe ml\\pipeline\\run_agrifieldnet_baseline.py --config configs\\agrifieldnet_baseline.json
+```
+
+CLI values override JSON configuration. The runner persists a Joblib artifact, test predictions, field-ID split manifest, SHA-256 values, dependency versions, run ID/timestamps, Git revision, and metrics. It remains a field-ID-held-out pixel benchmark, not a regional-generalization or foundation-model result.
+
 ### AgriFieldNet public benchmark import
 
 The project includes a resumable acquisition utility for AgriFieldNet India v1.0. It checks the upstream CC BY 4.0 license/DOI, lists the public inventory, enforces a size ceiling, and records per-object lengths and SHA-256 values. The release is about 331 MB. A researcher must retain attribution to Radiant Earth Foundation / IDinsight and cite DOI `10.34911/rdnt.wu92p1`. To acquire it on Windows, first set `AGRIFM_ASSET_ROOT`, then explicitly accept the license:

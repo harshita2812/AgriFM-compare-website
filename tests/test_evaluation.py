@@ -30,6 +30,7 @@ class MulticlassMetricTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["overall_accuracy"], 0.75)
         self.assertAlmostEqual(metrics["mIoU"], 2 / 3)
         self.assertAlmostEqual(metrics["macro_f1"], 7 / 9)
+        self.assertAlmostEqual(metrics["weighted_f1"], 3 / 4)
         self.assertEqual(
             [item["class_name"] for item in metrics["class_metrics"]],
             ["Other", "Wheat", "Rice"],
@@ -195,6 +196,20 @@ class StudyConfigurationTests(unittest.TestCase):
 
 
 class AgriFieldNetBaselineTests(unittest.TestCase):
+    def test_weighted_f1_is_support_weighted_and_undefined_classes_are_handled(self):
+        metrics = multiclass_segmentation_metrics(
+            predictions=[1, 1, 2],
+            labels=[1, 2, 2],
+            class_ids=[1, 2, 3],
+            class_names=["Wheat", "Rice", "Cotton"],
+        )
+        self.assertAlmostEqual(metrics["weighted_f1"], 2 / 3)
+        absent = metrics["class_metrics"][2]
+        self.assertEqual(absent["support"], 0)
+        self.assertIsNone(absent["precision"])
+        self.assertIsNone(absent["recall"])
+        self.assertIsNone(absent["f1"])
+
     def test_baseline_discovers_aligned_label_field_and_band_files(self):
         from ml.pipeline.run_agrifieldnet_baseline import discover_training_tiles
 

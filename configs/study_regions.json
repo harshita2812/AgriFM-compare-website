@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task": "five-region-six-class-crop-segmentation",
+  "seed": 42,
+  "classes": ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize", "other"],
+  "regions": [
+    {"id": "punjab", "name": "Punjab", "state": "Punjab", "approved_aoi": null, "status": "BLOCKED"},
+    {"id": "up", "name": "Western Uttar Pradesh", "state": "Uttar Pradesh", "approved_aoi": null, "status": "BLOCKED"},
+    {"id": "maharashtra", "name": "Maharashtra", "state": "Maharashtra", "approved_aoi": null, "status": "BLOCKED"},
+    {"id": "karnataka", "name": "Karnataka", "state": "Karnataka", "approved_aoi": null, "status": "BLOCKED"},
+    {"id": "bihar", "name": "Bihar", "state": "Bihar", "approved_aoi": null, "status": "BLOCKED"}
+  ],
+  "disclaimer": "No exact study AOI geometries are asserted. Existing region center points are reference metadata, not approved boundaries."
+}

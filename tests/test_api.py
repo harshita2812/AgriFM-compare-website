@@ -314,6 +314,11 @@ class ApiIntegrationTests(unittest.TestCase):
         })
         self.assertEqual(status, 404)
 
+    def test_latest_baseline_report_is_unavailable_until_a_real_report_exists(self):
+        status, body = self.request("GET", "/api/evaluations/baseline/latest")
+        self.assertEqual(status, 404)
+        self.assertIn("No real AgriFieldNet baseline report", body["detail"])
+
     def test_evaluation_job_remains_blocked_without_manifest_and_assets(self):
         status, job = self.request("POST", "/api/evaluations/jobs", {
             "region_id": "punjab",

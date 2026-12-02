@@ -1,13 +1,26 @@
 node_modules/
 dist/
 .next/
+.next-build/
 apps/web/.next/
 __pycache__/
 *.py[cod]
 .venv/
-data/
 models/
 agrifm.db
 .env
 test-results/
 playwright-report/
+logs/
+
+# Keep data manifests, checksums, and small label files versioned; exclude bulky imagery.
+ml/data/**/*.tif
+ml/data/**/*.tiff
+ml/data/**/*.jp2
+ml/data/**/*.SAFE/
+ml/data/**/*.zip
+data/**/*.tif
+data/**/*.tiff
+data/**/*.jp2
+data/**/*.SAFE/
+data/**/*.zip

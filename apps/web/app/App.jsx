@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown,
-  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, Languages, Layers3, Leaf,
-  MapPin, Menu, Satellite, Settings2, ShieldCheck,
-  Sprout, Target, ThermometerSun, TrendingUp, X
+  Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, ChevronRight,
+  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, Languages, Layers3,
+  MapPin, Megaphone, Menu, Satellite, Settings, Settings2, ShieldCheck,
+  Sprout, Target, ThermometerSun, X
 } from "lucide-react";
 
 const API = "/api";
@@ -29,7 +29,9 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [data, setData] = useState(null);
   const [readiness, setReadiness] = useState(null);
+  const [baselineStatus, setBaselineStatus] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [selectedModels, setSelectedModels] = useState(["prithvi", "satmae", "croma", "resnet"]);
@@ -41,26 +43,66 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [datasets, setDatasets] = useState([]);
   const [methodology, setMethodology] = useState(null);
+  const [evaluationJobs, setEvaluationJobs] = useState([]);
+  const [activeJob, setActiveJob] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const load = async () => {
+    setLoading(true);
     try {
       setError("");
-      const [dashboard, runData, datasetData, methodData, readinessData] = await Promise.all([
+      const [dashboard, runData, datasetData, methodData, readinessData, jobs, baselineData] = await Promise.all([
         request("/dashboard"), request("/runs"), request("/datasets"), request("/methodology"),
-        request("/data/readiness")
+        request("/data/readiness"), request("/evaluations/jobs"), request("/evaluations/baseline/status")
       ]);
       setData(dashboard);
       setRuns(runData);
       setDatasets(datasetData);
       setMethodology(methodData);
       setReadiness(readinessData);
+      setBaselineStatus(baselineData);
+      setEvaluationJobs(jobs);
+      setActiveJob((current) => current || jobs[0] || null);
       setActiveRun((current) => current || runData[0] || null);
     } catch (e) {
       setError(`${e.message}. Start the API with: uvicorn apps.api.main:app --reload`);
-    }
+    } finally { setLoading(false); }
+  };
+
+  const createEvaluationJob = async (run) => {
+    if (!run) { setNotice("Save a comparison setup first."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const job = await request(`/evaluations/jobs?run_id=${encodeURIComponent(run.id)}`, {
+        method: "POST", body: JSON.stringify({ region_id: run.region_id, crop: run.crop,
+          season: run.season, dataset_id: run.dataset_id, model_ids: run.model_ids })
+      });
+      setActiveJob(job); setEvaluationJobs((existing) => [job, ...existing.filter((item) => item.id !== job.id)]);
+      setNotice("Readiness checked. The job is blocked because verified data and a supported inference adapter are not available.");
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const updateEvaluationJob = async (job, action) => {
+    setBusy(true); setNotice("");
+    try {
+      const updated = await request(`/evaluations/jobs/${encodeURIComponent(job.id)}/${action}`, { method: "POST", body: "{}" });
+      setActiveJob(updated);
+      setEvaluationJobs((existing) => existing.map((item) => item.id === updated.id ? updated : item));
+      setNotice(action === "cancel" ? "Evaluation job cancelled." : "Readiness rechecked; no inference was run.");
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
   };
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileNav(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   const models = data?.models || [];
   const regions = data?.regions || [];
@@ -81,6 +123,7 @@ function App() {
       setData((current) => current ? {
         ...current,
         run_count: current.run_count + 1,
+        demo_run_count: current.demo_run_count + 1,
         top_model: null,
         top_f1: null,
         latest_run: result
@@ -127,53 +170,93 @@ function App() {
     { name: "Model library", icon: Layers3 },
     { name: "Datasets", icon: Database },
     { name: "Methodology", icon: BookOpen },
+    { name: "Evaluation history", icon: Clock3 },
+    { name: "Project team", icon: CircleHelp },
   ];
+
+  const pageMeta = {
+    Overview: { eyebrow: "PROJECT DASHBOARD", crumb: "Overview" },
+    Compare: { eyebrow: "COMPARISON WORKSPACE", crumb: "Compare models" },
+    "Farmer guide": { eyebrow: "FARMER WEATHER GUIDE", crumb: "Farmer guide" },
+    "Model library": { eyebrow: "MODEL REGISTRY", crumb: "Model library" },
+    Datasets: { eyebrow: "DATA CATALOG", crumb: "Datasets" },
+    Methodology: { eyebrow: "STUDY DESIGN", crumb: "Methodology" },
+    "Evaluation history": { eyebrow: "REPRODUCIBILITY", crumb: "Evaluation history" },
+    "Project team": { eyebrow: "PROJECT INFORMATION", crumb: "Project team" },
+  };
+  const currentMeta = pageMeta[page] || pageMeta.Overview;
 
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand">
-          <div className="brand-mark"><Sprout size={22} strokeWidth={2.2} /></div>
-          <div><strong>AgriFM<span> Compare</span></strong><small>RESEARCH WORKSPACE</small></div>
+          <div className="brand-mark"><Sprout size={20} strokeWidth={2.2} /></div>
+          <div><strong>AgriFM Compare</strong></div>
           <button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button>
         </div>
-        <div className="workspace-label">PROJECT</div>
         <div className="project-card">
-          <div className="project-icon"><Satellite size={16} /></div>
-          <div><strong>Indian precision agri</strong><small>Major Project · 2026–27</small></div>
+          <div className="workspace-label">RESEARCH WORKSPACE</div>
+          <strong>Indian precision agriculture</strong>
+          <small>Major Project 2026-27</small>
         </div>
-        <div className="workspace-label nav-label">WORKSPACE</div>
         <nav className="nav-list" aria-label="Main navigation">
           {nav.map(({ name, icon: Icon }) => {
             const active = name === "Compare models" ? page === "Compare" : page === name;
-            return <button key={name} className={`nav-item ${active ? "active" : ""}`} onClick={() => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); }}>
-              <Icon size={17} /><span>{name}</span>{name === "Compare models" && <span className="nav-badge">NEW</span>}
+            return <button
+              key={name}
+              className={`nav-item ${active ? "active" : ""}`}
+              aria-label={name === "Compare models" ? "Compare models navigation" : undefined}
+              onClick={() => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); }}
+            >
+              <Icon size={18} strokeWidth={1.9} /><span>{name}</span>
             </button>;
           })}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="status-card"><span className="status-dot" /><div><strong>Local research mode</strong><small>Seeded demo data enabled</small></div></div>
-          <div className="student-card"><div className="avatar">PT</div><div><strong>Project team</strong><small>IILM University · Greater Noida</small></div></div>
-        </div>
+        <div className="sidebar-bottom" />
       </aside>
 
       <main className="main-panel">
         <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button>
-          <div className="breadcrumbs"><span>Research</span><span className="crumb-slash">/</span><strong>{page}</strong></div>
-          <div className="top-actions"><span className="top-status"><span className="status-dot" />{data && !error ? " API connected" : error ? " API unavailable" : " Connecting…"}</span><button className="icon-button help-button" aria-label="Help" onClick={() => setPage("Methodology")}><CircleHelp size={18} /></button><div className="top-avatar">AG</div></div>
+          <div className="topbar-left">
+            <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation" aria-expanded={mobileNav}><Menu size={20} /></button>
+            <div className="topbar-crumbs">
+              <span className="topbar-eyebrow">{currentMeta.eyebrow}</span>
+              <div className="breadcrumbs"><span>Research</span><span className="crumb-slash">/</span><strong>{currentMeta.crumb}</strong></div>
+            </div>
+          </div>
+          <div className="top-actions">
+            <span className={`top-status ${error ? "status-error" : ""}`}><span className="status-dot" />{data && !error ? "API connected" : error ? "API unavailable" : "Connecting…"}</span>
+            <button className="icon-button help-button" aria-label="Help" title="Methodology & help" onClick={() => setPage("Methodology")}><CircleHelp size={17} /></button>
+            <button className="icon-button settings-button" aria-label="Settings" title="Workspace settings" onClick={() => setSettingsOpen((open) => !open)}><Settings size={17} /></button>
+          </div>
         </header>
 
         <div className="content">
+          {settingsOpen && (
+            <section className="panel settings-drawer" aria-label="Workspace settings">
+              <div className="panel-heading">
+                <div><h2>Workspace settings</h2><p>Local research runtime and dataset configuration</p></div>
+                <button className="icon-button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
+              </div>
+              <div className="settings-grid">
+                <div><small>API status</small><strong>{data && !error ? "Connected (127.0.0.1:8000)" : "Unavailable"}</strong></div>
+                <div><small>Evaluation mode</small><strong>Phase-I setup &amp; catalog</strong></div>
+                <div><small>Readiness records</small><strong>{readiness?.items?.length ?? 0} model-region-crop pairs</strong></div>
+              </div>
+            </section>
+          )}
           {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={load}>Retry</button></div>}
+          {loading && !data && <div className="loading-state" aria-live="polite">Loading research workspace data…</div>}
           {notice && <div className="notice-banner"><Check size={16} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")}><X size={15} /></button></div>}
-          <div className="demo-banner" role="status"><strong>DEMO DATA</strong><span>Evaluation has not been run on ground-truth data. No model performance metrics are available.</span></div>
-          {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
-          {page === "Compare" && <Compare models={models} regions={regions} datasets={datasets} selectedModels={selectedModels} toggleModel={toggleModel} region={region} setRegion={setRegion} crop={crop} setCrop={setCrop} season={season} setSeason={setSeason} dataset={dataset} setDataset={setDataset} onRun={runComparison} busy={busy} run={activeRun} runs={runs} onRunSelect={selectRun} />}
+          {["Overview", "Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>Evaluation has not been run on ground-truth data. No model performance metrics are available.</span></div>}
+          {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} baselineStatus={baselineStatus} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
+          {page === "Compare" && <Compare models={models} regions={regions} datasets={datasets} selectedModels={selectedModels} toggleModel={toggleModel} region={region} setRegion={setRegion} crop={crop} setCrop={setCrop} season={season} setSeason={setSeason} dataset={dataset} setDataset={setDataset} onRun={runComparison} busy={busy} run={activeRun} runs={runs} onRunSelect={selectRun} job={activeJob} onCreateJob={createEvaluationJob} onCancelJob={(job) => updateEvaluationJob(job, "cancel")} onExecuteJob={(job) => updateEvaluationJob(job, "execute")} />}
           {page === "Farmer guide" && <FarmerGuide regions={regions} crops={data?.crops || ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize"]} />}
-          {page === "Model library" && <ModelLibrary models={models} onCompare={() => setPage("Compare")} onAddModel={addModelToComparison} />}
+          {page === "Model library" && <ModelLibrary models={models} syntheticModelStatus={data?.experimental_models?.synthetic_crop_type} onCompare={() => setPage("Compare")} onAddModel={addModelToComparison} />}
           {page === "Datasets" && <Datasets datasets={datasets} />}
           {page === "Methodology" && <Methodology methodology={methodology} />}
+          {page === "Evaluation history" && <EvaluationHistory jobs={evaluationJobs} onSelect={setActiveJob} onExecute={(job) => updateEvaluationJob(job, "execute")} onCancel={(job) => updateEvaluationJob(job, "cancel")} busy={busy} />}
+          {page === "Project team" && <PageHeading eyebrow="PROJECT INFORMATION" title="Project team" subtitle="Research workspace information and project documentation." />}
           <footer className="footer"><div><strong>AgriFM Compare</strong><span> · Foundation Model for Precision Agriculture: A Comparative Study</span></div><span>Demo data only; no validated performance results. <span className="footer-sep">·</span> IILM University, Greater Noida · Session 2026–27</span></footer>
         </div>
       </main>
@@ -185,55 +268,132 @@ function PageHeading({ eyebrow, title, subtitle, action }) {
   return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;
 }
 
-function MetricCard({ label, value, note, icon: Icon, tone = "green", trend }) {
-  const unavailable = value === NOT_EVALUATED;
-  return <div className="metric-card"><div className="metric-top"><span>{label}</span><div className={`metric-icon ${tone}`}><Icon size={17} /></div></div><div className={`metric-value ${unavailable ? "metric-placeholder" : ""}`}>{value}</div><div className="metric-foot"><span>{trend && <TrendingUp size={13} />} {note}</span>{trend && <span className="trend-value">{trend}</span>}</div></div>;
-}
-
 function metricText(value) {
   return Number.isFinite(value) ? value : NOT_EVALUATED;
 }
 
-function Overview({ data, runs, readiness, onCompare, onRunSelect }) {
+function Overview({ data, runs, readiness, baselineStatus, onCompare, onRunSelect }) {
   const recent = runs.slice(0, 4);
   const latest = runs[0];
   const chartModels = (latest?.results || []).filter((result) => Number.isFinite(result.f1));
   const top = [...chartModels].sort((a, b) => b.f1 - a.f1)[0];
+  const latestTitle = latest
+    ? `${latest.crop}, ${latest.region_name || regionLabel(latest.region_id)} – ${latest.season}`
+    : "No saved runs yet";
   return <>
-    <PageHeading eyebrow="PROJECT DASHBOARD" title="Region-controlled study setup." subtitle="Prepare a consistent evaluation context across India's diverse agricultural regions." action={<button className="button primary" onClick={onCompare}><FlaskConical size={16} /> New comparison <ArrowRight size={15} /></button>} />
-    <div className="hero-strip"><div className="hero-icon"><Leaf size={24} /></div><div className="hero-copy"><strong>A controlled setup. A clearer research path.</strong><span>Set the same crop, season, and region for each model, ready for a future evaluation.</span></div><button className="hero-link" onClick={onCompare}>Set up a run <ArrowRight size={15} /></button><div className="hero-decoration">agri<span>fm</span></div></div>
+    <section className="hero-block">
+      <h1>Region-controlled study setup</h1>
+      <p className="hero-lead">A controlled setup. A clearer research path.</p>
+      <p className="hero-body">
+        Prepare a consistent evaluation context across India&apos;s diverse agricultural regions.
+        Set the same crop, season, and region for each model result for a fair comparison.
+      </p>
+    </section>
+
     <div className="metric-grid">
-      <MetricCard label="Models in study" value={data?.model_count ?? "—"} note="3 foundation · 1 baseline" icon={Layers3} />
-      <MetricCard label="Saved comparisons" value={data?.run_count ?? "—"} note="Runs stored locally" icon={Activity} tone="blue" />
-      <MetricCard label="Regions covered" value={data?.region_count ?? "—"} note="Across 5 states" icon={MapPin} tone="amber" />
-      <MetricCard label="Top F1 score" value={Number.isFinite(data?.top_f1) ? `${data.top_f1}%` : NOT_EVALUATED} note={data?.top_model || "No measured result"} icon={Target} tone="purple" />
+      <div className="metric-card metric-card--emerald">
+        <div className="metric-value">{data?.model_count ?? "—"}</div>
+        <div className="metric-title">Models in study</div>
+        <div className="metric-sub">3 foundation • 1 fine-tune</div>
+      </div>
+      <div className="metric-card">
+        <div className="metric-value">{data?.real_evaluation_count ?? "—"}</div>
+        <div className="metric-title">Real evaluations</div>
+        <div className="metric-sub">Verified, non-demo evaluations</div>
+      </div>
+      <div className="metric-card">
+        <div className="metric-value">{data?.demo_run_count ?? "—"}</div>
+        <div className="metric-title">Demo/sample runs</div>
+        <div className="metric-sub">Each saved setup is marked demo</div>
+      </div>
+      <div className="metric-card">
+        <div className="metric-value">{data?.region_count ?? "—"}</div>
+        <div className="metric-title">Regions covered</div>
+        <div className="metric-sub">Across {data?.region_count ?? 5} states</div>
+      </div>
+      <div className="metric-card metric-card--sapphire">
+        <div className="metric-kicker">Latest comparison</div>
+        <div className="metric-context">{latestTitle}</div>
+        <button className="metric-link" onClick={onCompare}>Compare models <ArrowRight size={14} /></button>
+      </div>
     </div>
-    <div className="dashboard-grid">
-      <section className="panel performance-panel">
-        <div className="panel-heading"><div><h2>Latest comparison</h2><p>{latest ? `${latest.crop} · ${latest.region_name || regionLabel(latest.region_id)} · ${latest.season}` : "Save a comparison setup to see it here"}</p></div><button className="text-button" onClick={onCompare}>Compare models <ArrowRight size={14} /></button></div>
-        {chartModels.length ? <PerformanceChart results={chartModels} /> : <div className="empty-chart"><BarChart3 size={28} /><strong>{NOT_EVALUATED}</strong><span>No measured scores to chart.</span><button className="button secondary small" onClick={onCompare}>Set up a comparison</button></div>}
-        <div className="chart-legend">{chartModels.map((r) => <span key={r.model_id}><i style={{ background: r.color }} />{r.model_name}</span>)}</div>
-        <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
+
+    <div className="overview-split">
+      <section className="panel snapshot-card">
+        <div className="snapshot-head">
+          <div>
+            <h2>Study snapshot</h2>
+            <span className="snapshot-label">Current best performer</span>
+          </div>
+          <span className="soft-icon"><Sprout size={18} /></span>
+        </div>
+        <div className="snapshot-badge-row">
+          <span className="snapshot-status">{top ? `${top.model_name} · ${top.f1}%` : NOT_EVALUATED}</span>
+        </div>
+        <div className="snapshot-meta">
+          <span><MapPin size={13} /> Indian crop systems</span>
+          <span><Satellite size={13} /> Sentinel-2 · 10 m</span>
+          <span><ShieldCheck size={13} /> Region-controlled</span>
+        </div>
       </section>
-      <section className="panel highlight-panel">
-        <div className="panel-heading"><div><h2>Study snapshot</h2><p>Project evaluation context</p></div><span className="soft-icon"><Sprout size={17} /></span></div>
-        <div className="highlight-stat"><div><span className="highlight-label">Current best performer</span><strong>{top?.model_name || NOT_EVALUATED}</strong><small>Ranking requires measured evaluation results</small></div><div className="score-orb">{top ? `${top.f1}%` : "—"}</div></div>
-        <div className="highlight-divider" />
-        <div className="study-detail"><span><MapPin size={14} /> Study focus</span><strong>Indian crop systems</strong></div>
-        <div className="study-detail"><span><Satellite size={14} /> Primary imagery</span><strong>Sentinel-2 · 10 m</strong></div>
-        <div className="study-detail"><span><ShieldCheck size={14} /> Comparison design</span><strong>Region-controlled</strong></div>
-        <div className="caveat"><CircleHelp size={15} /><span>There are no measured research results. All model metrics remain unevaluated.</span></div>
-      </section>
+
+      <div className="cta-stack">
+        <button className="cta-button cta-secondary" onClick={onCompare}>New comparison <ArrowRight size={16} /></button>
+        <button className="cta-button cta-primary" onClick={onCompare}>Set up a run <ArrowRight size={16} /></button>
+      </div>
     </div>
+
+    <section className="panel performance-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Latest comparison</h2>
+          <p>{latest ? `${latest.crop} · ${latest.region_name || regionLabel(latest.region_id)} · ${latest.season}` : "Save a comparison setup to see it here"}</p>
+        </div>
+        <button className="text-button" onClick={onCompare}>Set up a comparison <ArrowRight size={14} /></button>
+      </div>
+      {chartModels.length ? <PerformanceChart results={chartModels} /> : <div className="empty-chart"><BarChart3 size={28} /><strong>{NOT_EVALUATED}</strong><span>No measured scores to chart. Evaluation remains blocked until verified ground-truth labels and imagery exist.</span></div>}
+      {chartModels.length > 0 && <div className="chart-legend">{chartModels.map((r) => <span key={r.model_id}><i style={{ background: r.color }} />{r.model_name}</span>)}</div>}
+      <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
+    </section>
+
+    <BaselineStatusPanel baselineStatus={baselineStatus} />
     <ReadinessTable readiness={readiness} />
     <section className="panel runs-panel">
       <div className="panel-heading"><div><h2>Recent comparisons</h2><p>Pick up where you left off</p></div><button className="text-button" onClick={onCompare}>View all <ArrowRight size={14} /></button></div>
       <div className="table-wrap"><table><thead><tr><th>RUN</th><th>REGION</th><th>CROP / SEASON</th><th>MODELS</th><th>TOP F1</th><th>DATE</th><th></th></tr></thead><tbody>
-        {recent.map((run) => { const winner = [...run.results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0]; return <tr key={run.id}><td><button className="run-link" onClick={() => onRunSelect(run)}>#{run.id.slice(0, 8)}</button></td><td><span className="table-region"><MapPin size={13} />{run.region_name || regionLabel(run.region_id)}</span></td><td>{run.crop}<small className="sub-cell">{run.season}</small></td><td><div className="avatar-stack">{run.results.slice(0, 3).map((m) => <span title={m.model_name} key={m.model_id} style={{ background: m.color }}>{m.model_name.slice(0, 1)}</span>)}</div></td><td><span className={winner ? "table-score" : "not-evaluated"}>{winner ? `${winner.f1}%` : NOT_EVALUATED}</span>{winner && <small className="sub-cell">{winner.model_name}</small>}</td><td className="date-cell">{fmt(run.created_at)}</td><td><button className="icon-button row-open" onClick={() => onRunSelect(run)} aria-label="View run"><ArrowRight size={15} /></button></td></tr>; })}
+        {recent.map((run) => { const winner = [...run.results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0]; return <tr key={run.id}><td><button className="run-link" onClick={() => onRunSelect(run)}>#{run.id.slice(0, 8)}</button><small className="sub-cell">{run.is_demo ? "DEMO SETUP" : "REAL EVALUATION"}</small></td><td><span className="table-region"><MapPin size={13} />{run.region_name || regionLabel(run.region_id)}</span></td><td>{run.crop}<small className="sub-cell">{run.season}</small></td><td><div className="avatar-stack">{run.results.slice(0, 3).map((m) => <span title={m.model_name} key={m.model_id} style={{ background: m.color }}>{m.model_name.slice(0, 1)}</span>)}</div></td><td><span className={winner ? "table-score" : "not-evaluated"}>{winner ? `${winner.f1}%` : NOT_EVALUATED}</span>{winner && <small className="sub-cell">{winner.model_name}</small>}</td><td className="date-cell">{fmt(run.created_at)}</td><td><button className="icon-button row-open" onClick={() => onRunSelect(run)} aria-label="View run"><ArrowRight size={15} /></button></td></tr>; })}
         {!recent.length && <tr><td colSpan="7" className="empty-row">No saved comparisons yet. Start your first run above.</td></tr>}
       </tbody></table></div>
     </section>
   </>;
+}
+
+function BaselineStatusPanel({ baselineStatus }) {
+  const items = baselineStatus?.items || [];
+  const displayState = (status) => ({
+    SMOKE_TEST: "Smoke test only",
+    CROSS_VALIDATED_BASELINE: "Cross-validated baseline",
+    BLOCKED: "Blocked",
+    NOT_RUN: "Not run",
+  })[status] || status || "Checking";
+  return <section className="panel baseline-status-panel">
+    <div className="panel-heading">
+      <div><h2>Benchmark status</h2><p>AgriFieldNet baseline runs are separate from the six-class foundation-model study.</p></div>
+    </div>
+    {!baselineStatus ? <div className="readiness-empty">Checking benchmark reports…</div> : <div className="baseline-status-grid">
+      {items.map((item) => <div key={item.label}>
+        <small>{item.label}</small>
+        <strong>{displayState(item.status)}</strong>
+        <span>{item.note}</span>
+        {item.run_id && <span>Run ID: {item.run_id}</span>}
+        {item.report_path && <span className="baseline-artifact-path">Report: {item.report_path}</span>}
+        {item.status === "SMOKE_TEST" && <span>Field-level holdout only; not spatial generalization.</span>}
+      </div>)}
+      {(baselineStatus.report_errors || []).map((item) => <div key={item.report_path} role="alert">
+        <small>Unreadable benchmark report</small><span>{item.report_path}: {item.error}</span>
+      </div>)}
+    </div>}
+  </section>;
 }
 
 function ReadinessTable({ readiness }) {
@@ -242,13 +402,13 @@ function ReadinessTable({ readiness }) {
   const regions = readiness?.regions || [];
   const crops = readiness?.crops || [];
   const items = readiness?.items?.filter((item) => item.region_id === regionId && item.crop === crop) || [];
-  const keys = ["checkpoint", "imagery", "labels", "split", "runtime"];
+  const keys = ["model", "checkpoint", "adapter", "dataset", "imagery", "labels", "aoi", "split", "leakage", "runtime"];
   const title = (value) => value.charAt(0).toUpperCase() + value.slice(1);
   const label = (status) => status === "present" ? "Present" : status === "blocked" ? "Blocked" : status === "failed" ? "Failed" : status === "unverified" ? "Unverified" : "Missing";
 
   return <section className="panel readiness-panel">
     <div className="panel-heading">
-      <div><h2>Evaluation readiness</h2><p>File presence and hash verification for the selected region and crop.</p></div>
+      <div><h2>Evaluation readiness</h2><p>Every prerequisite is shown with its status and a resolution path. A catalog entry does not count as verified data.</p></div>
       <div className="readiness-filters">
         <label><span>Region</span><select value={regionId} onChange={(event) => setRegionId(event.target.value)}>{regions.map((region) => <option key={region.id} value={region.id}>{region.name}</option>)}</select></label>
         <label><span>Crop</span><select value={crop} onChange={(event) => setCrop(event.target.value)}>{crops.map((value) => <option key={value}>{value}</option>)}</select></label>
@@ -265,6 +425,15 @@ function ReadinessTable({ readiness }) {
             return <td key={key}>
               <span className={`readiness-status readiness-${component.status}`}>{label(component.status)}{hash}</span>
               <small>{component.reason || "Verified file is available."}</small>
+              {component.resolution && <details className="readiness-guidance">
+                <summary>How to resolve</summary>
+                <span><b>Why it matters</b>{component.why_it_matters}</span>
+                <span><b>Required</b>{component.required_format}</span>
+                <span><b>Source</b>{component.source}</span>
+                <span><b>Next step</b>{component.resolution}</span>
+                <span><b>Automatic</b>{component.can_resolve_automatically ? "The platform can help after the required input is provided." : "No. A researcher must provide or verify this input."}</span>
+                {component.manual_verification_required && <span><b>Verification</b>Researcher verification is required.</span>}
+              </details>}
             </td>;
           })}
         </tr>)}</tbody>
@@ -302,10 +471,13 @@ function FarmerGuide({ regions, crops }) {
   const [soil, setSoil] = useState({ nitrogen: 90, phosphorus: 42, potassium: 43, temperature: 24, humidity: 82, ph: 6.5, rainfall: 200 });
   const [recommendation, setRecommendation] = useState(null);
   const [recommendBusy, setRecommendBusy] = useState(false);
+  const [retryRequest, setRetryRequest] = useState(null);
+  const [soilErrors, setSoilErrors] = useState({});
 
   const loadGuidance = async () => {
     setBusy(true);
     setError("");
+    setRetryRequest(null);
     try {
       const result = await request("/farmer/advisory", {
         method: "POST",
@@ -314,14 +486,32 @@ function FarmerGuide({ regions, crops }) {
       setAdvisory(result);
     } catch (e) {
       setError(e.message);
+      setRetryRequest(() => loadGuidance);
     } finally {
       setBusy(false);
     }
   };
 
   const recommendCrop = async () => {
+    const bounds = {
+      nitrogen: [0, 140], phosphorus: [5, 145], potassium: [5, 205],
+      temperature: [8.825674745, 43.67549305], humidity: [14.25803981, 99.98187601],
+      ph: [0, 14], rainfall: [20.21126747, 298.5601175],
+    };
+    const invalid = Object.fromEntries(Object.entries(bounds).flatMap(([key, [min, max]]) => {
+      const value = Number(soil[key]);
+      return !Number.isFinite(value) || value < min || value > max
+        ? [[key, `${key} must be between ${min} and ${max}.`]] : [];
+    }));
+    if (Object.keys(invalid).length) {
+      setSoilErrors(invalid);
+      setRecommendation(null);
+      return;
+    }
+    setSoilErrors({});
     setRecommendBusy(true);
     setError("");
+    setRetryRequest(null);
     try {
       setRecommendation(await request("/crop/recommend", {
         method: "POST",
@@ -329,6 +519,7 @@ function FarmerGuide({ regions, crops }) {
       }));
     } catch (e) {
       setError(e.message);
+      setRetryRequest(() => recommendCrop);
     } finally {
       setRecommendBusy(false);
     }
@@ -336,7 +527,8 @@ function FarmerGuide({ regions, crops }) {
 
   return <>
     <PageHeading eyebrow="FARMER WEATHER GUIDE" title={language === "hi" ? "मौसम आधारित फसल योजना" : "Weather-based crop planning"} subtitle={language === "hi" ? "मौसम पूर्वानुमान को सरल रोज़मर्रा की योजना में बदलें।" : "Turn a 7-day public weather forecast into simple planning guidance."} />
-    {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={loadGuidance}>Retry</button></div>}
+    <div className="caveat" role="note">Weather and planning guidance only; this is not a model evaluation. Consult local agricultural services for crop decisions.</div>
+    {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={() => retryRequest?.()}>Retry</button></div>}
     <section className="panel farmer-controls">
       <div className="panel-heading">
         <div><h2>{language === "hi" ? "अपना विकल्प चुनें" : "Choose your context"}</h2><p>{language === "hi" ? "क्षेत्र और फसल के अनुसार जानकारी देखें" : "Get guidance for a region and crop"}</p></div>
@@ -354,26 +546,30 @@ function FarmerGuide({ regions, crops }) {
         <div><h2>{language === "hi" ? "मिट्टी व मौसम से फसल सुझाव" : "Soil and climate crop recommendation"}</h2><p>{language === "hi" ? "प्रशिक्षित 22-फसल वर्गीकरण मॉडल" : "Prediction from the trained 22-crop classifier"}</p></div>
         <Sprout size={18} />
       </div>
+      <div className="caveat" role="note">Planning suggestion, not an agronomic recommendation. Consult your local agriculture extension officer.</div>
       <div className="form-grid">
         {[
-          ["nitrogen", "Nitrogen (N)", 300],
-          ["phosphorus", "Phosphorus (P)", 300],
-          ["potassium", "Potassium (K)", 300],
-          ["temperature", "Temperature (C)", 60],
-          ["humidity", "Humidity (%)", 100],
-          ["ph", "Soil pH", 14],
-          ["rainfall", "Rainfall (mm)", 1000],
-        ].map(([key, label, max]) => (
+          ["nitrogen", "Nitrogen (source unit unspecified)", 0, 140],
+          ["phosphorus", "Phosphorus (source unit unspecified)", 5, 145],
+          ["potassium", "Potassium (source unit unspecified)", 5, 205],
+          ["temperature", "Temperature (°C)", 8.83, 43.68],
+          ["humidity", "Humidity (%)", 14.26, 99.98],
+          ["ph", "Soil pH", 0, 14],
+          ["rainfall", "Rainfall (mm)", 20.21, 298.56],
+        ].map(([key, label, min, max]) => (
           <label className="field" key={key}>
-            <span>{language === "hi" ? label : label}</span>
+            <span>{label} ({min}–{max})</span>
             <input
               type="number"
-              min="0"
+              min={min}
               max={max}
-              step={key === "temperature" || key === "ph" ? "0.1" : "1"}
+              aria-invalid={Boolean(soilErrors[key])}
+              aria-describedby={soilErrors[key] ? `${key}-error` : undefined}
+              step="any"
               value={soil[key]}
-              onChange={(event) => setSoil((current) => ({ ...current, [key]: Number(event.target.value) }))}
+              onChange={(event) => { setSoil((current) => ({ ...current, [key]: event.target.value === "" ? "" : Number(event.target.value) })); setSoilErrors((current) => ({ ...current, [key]: undefined })); }}
             />
+            {soilErrors[key] && <small className="field-error" id={`${key}-error`}>{soilErrors[key]}</small>}
           </label>
         ))}
       </div>
@@ -384,10 +580,13 @@ function FarmerGuide({ regions, crops }) {
         <div className="caveat">
           <Sprout size={15} />
           <span>
-            Recommended: <strong>{recommendation.recommended_crop}</strong>
-            {" "}({Math.round(recommendation.confidence * 100)}% model confidence).
-            Holdout accuracy: {Math.round(recommendation.model.test_accuracy * 100)}%.
-            {recommendation.alternatives.length > 0 && ` Alternatives: ${recommendation.alternatives.map((item) => item.crop).join(", ")}.`}
+            <strong>Planning suggestion, not an agronomic recommendation. Consult your local agriculture extension officer.</strong><br />
+            Suggested crop: <strong>{recommendation.recommended_crop}</strong> ({Math.round(recommendation.confidence * 100)}% model confidence).<br />
+            {recommendation.low_confidence && <strong role="alert">Low confidence, treat as a hint only. </strong>}
+            Top-3 model probabilities: {recommendation.top_3.map((item) => `${item.crop} ${Math.round(item.probability * 100)}%`).join(", ")}.<br />
+            Benchmark score on a public dataset (CV mean +/- std). Not field accuracy: {recommendation.model.cross_validation ? `${(recommendation.model.cross_validation.mean * 100).toFixed(1)}% +/- ${(recommendation.model.cross_validation.std * 100).toFixed(1)}% (5-fold stratified; experimental)` : "Unavailable until cross-validation is recorded"}.<br />
+            Majority baseline: {recommendation.model.cross_validation ? `${(recommendation.model.cross_validation.baselines.majority_class.mean * 100).toFixed(1)}% +/- ${(recommendation.model.cross_validation.baselines.majority_class.std * 100).toFixed(1)}%` : "not available"}; stratified-random baseline: {recommendation.model.cross_validation ? `${(recommendation.model.cross_validation.baselines.stratified_random.mean * 100).toFixed(1)}% +/- ${(recommendation.model.cross_validation.baselines.stratified_random.std * 100).toFixed(1)}%` : "not available"}.<br />
+            The benchmark dataset has near-separable classes and may not reflect real farms. Source: <a href={recommendation.model.dataset_source} target="_blank" rel="noreferrer">Kaggle Crop Recommendation dataset</a>; license status: {recommendation.model.source_license_status}.
           </span>
         </div>
       )}
@@ -411,6 +610,7 @@ function FarmerGuide({ regions, crops }) {
         <div className="panel-heading"><div><h2>{language === "hi" ? "सरल योजना सलाह" : "Simple planning advice"}</h2><p>{advisory.crop} · {advisory.source} · {advisory.forecast_days} {language === "hi" ? "दिन" : "days"}</p></div><span className="illustrative-tag">{language === "hi" ? "पूर्वानुमान" : "FORECAST"}</span></div>
         <div className="farmer-advice-list">{advisory.advisories.map((item, index) => <div key={item}><span>{String(index + 1).padStart(2, "0")}</span><p>{item}</p></div>)}</div>
         <div className="caveat"><ShieldCheck size={15} /><span>{advisory.disclaimer}</span></div>
+        <p className="weather-provenance">Forecast source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo Weather Forecast API</a> · fetched {new Date(advisory.fetched_at).toLocaleString("en-IN")} · Data attribution: CC BY 4.0. Free API use is limited to non-commercial purposes; see <a href="https://open-meteo.com/en/terms" target="_blank" rel="noreferrer">terms</a>.</p>
       </section>
       <section className="panel farmer-forecast">
         <div className="panel-heading"><div><h2>{language === "hi" ? "7-दिन का मौसम" : "7-day weather"}</h2><p>{language === "hi" ? "दिनवार तापमान और बारिश" : "Daily temperature and rainfall"}</p></div></div>
@@ -420,11 +620,11 @@ function FarmerGuide({ regions, crops }) {
   </>;
 }
 
-function Compare({ models, regions, datasets, selectedModels, toggleModel, region, setRegion, crop, setCrop, season, setSeason, dataset, setDataset, onRun, busy, run, runs, onRunSelect }) {
+function Compare({ models, regions, datasets, selectedModels, toggleModel, region, setRegion, crop, setCrop, season, setSeason, dataset, setDataset, onRun, busy, run, runs, onRunSelect, job, onCreateJob, onCancelJob, onExecuteJob }) {
   const results = run?.results || [];
   const winner = [...results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0];
   return <>
-    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Set a shared context for a future model evaluation; this prototype does not run inference." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
+    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Set a shared context for a future model evaluation; this prototype does not run inference." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.is_demo ? "DEMO SETUP · " : "REAL EVALUATION · "}{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
     <div className="comparison-layout">
       <section className="panel setup-panel">
         <div className="panel-heading setup-heading"><div><span className="step-number">01</span><div><h2>Set your evaluation context</h2><p>Apply identical conditions to every model.</p></div></div><Settings2 size={17} className="muted" /></div>
@@ -464,10 +664,30 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
           <strong>Evaluation blocked</strong>
           <span>{run.evaluation_reason || "The API did not provide an evaluation status or reason."}</span>
         </div>
+        <div className="job-actions">
+          <button disabled={busy} onClick={() => onCreateJob(run)}>Check readiness &amp; create evaluation job</button>
+          {job && <div className="job-summary" aria-live="polite"><strong>Latest job: {job.status.toUpperCase()}</strong><span>{job.detail}</span>
+            {job.readiness?.blocking_reasons?.length > 0 && <details><summary>{job.readiness.blocking_reasons.length} blockers and next steps</summary><ul>{job.readiness.blocking_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
+            <div>{job.status === "blocked" && <button disabled={busy} onClick={() => onExecuteJob(job)}>Recheck prerequisites</button>}{!["cancelled", "completed", "failed"].includes(job.status) && <button disabled={busy} onClick={() => onCancelJob(job)}>Cancel job</button>}</div>
+          </div>}
+        </div>
       </section>
       <ProvenancePanel run={run} />
     </>}
     <div className="disclaimer"><CircleHelp size={15} /><span>No performance results are available. Model metrics will remain “{NOT_EVALUATED}” until a documented Phase-II evaluation is completed.</span></div>
+  </>;
+}
+
+function EvaluationHistory({ jobs, onSelect, onExecute, onCancel, busy }) {
+  return <>
+    <PageHeading eyebrow="REPRODUCIBILITY" title="Evaluation history" subtitle="Review saved readiness reports, job state, and run provenance. Blocked jobs contain no performance metrics." />
+    {!jobs.length ? <section className="panel dataset-report"><h2>No evaluation jobs yet</h2><p>Save a comparison setup, then choose “Check readiness &amp; create evaluation job” to record its blockers.</p></section> :
+      <section className="panel job-history-list">{jobs.map((job) => <article className="job-history-item" key={job.id}>
+        <div><span className={`job-status job-${job.status}`}>{job.status.toUpperCase()}</span><strong>Job {job.id.slice(0, 8)}</strong><small>Run {String(job.run_id || "").slice(0, 8)} · {fmt(job.created_at)}</small></div>
+        <p>{job.detail}</p>
+        {job.readiness?.blocking_reasons?.length > 0 && <details><summary>Readiness report · {job.readiness.blocking_reasons.length} blockers</summary><ul>{job.readiness.blocking_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
+        <div className="job-history-actions"><button onClick={() => onSelect(job)}>Select job</button>{job.status === "blocked" && <button disabled={busy} onClick={() => onExecute(job)}>Recheck prerequisites</button>}{!["cancelled", "completed", "failed"].includes(job.status) && <button disabled={busy} onClick={() => onCancel(job)}>Cancel</button>}</div>
+      </article>)}</section>}
   </>;
 }
 
@@ -539,19 +759,107 @@ function downloadCsv(run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ModelLibrary({ models, onCompare, onAddModel }) {
+function ModelLibrary({ models, syntheticModelStatus, onCompare, onAddModel }) {
   return <>
     <PageHeading eyebrow="MODEL REGISTRY" title="Models in the study" subtitle="A consistent registry of geospatial foundation models and a supervised reference baseline." action={<button className="button primary" onClick={onCompare}><FlaskConical size={16} /> Compare models <ArrowRight size={15} /></button>} />
     <div className="library-intro"><div className="soft-icon"><Layers3 size={19} /></div><div><strong>Shared evaluation context</strong><span>Model descriptions are catalog metadata. No model has been evaluated in this prototype.</span></div><span className="illustrative-tag">DEMO DATA</span></div>
+    {syntheticModelStatus && <div className="caveat"><strong>Crop-type synthetic model excluded from selection: {syntheticModelStatus.status}.</strong><span>{syntheticModelStatus.reason}</span></div>}
     <div className="model-card-grid">{models.map((m) => <article className="panel model-card" key={m.id}><div className="model-card-top"><div className="large-swatch" style={{ background: m.color }}>{m.name.slice(0, 1)}</div><span className={`model-type-badge ${m.id === "resnet" ? "baseline-badge" : ""}`}>{m.id === "resnet" ? "BASELINE" : "FOUNDATION"}</span></div><h2>{m.name}</h2><p className="model-provider">{m.provider}</p><p className="model-description">{m.description}</p><div className="model-tags"><span>{m.family}</span><span>{m.modality}</span></div><div className="model-facts"><div><small>Parameters</small><strong>{m.parameters}</strong></div><div><small>Evaluation</small><strong>Phase-II</strong></div><div><small>Status</small><strong>Not evaluated</strong></div></div><button className="card-link" onClick={() => onAddModel(m.id)}>Add to a comparison <ArrowRight size={14} /></button></article>)}</div>
   </>;
 }
 
 function Datasets({ datasets }) {
+  const [query, setQuery] = useState("");
+  const [rows, setRows] = useState(datasets);
+  const [loadingRows, setLoadingRows] = useState(true);
+  const [aoiRows, setAoiRows] = useState([]);
+  const [notice, setNotice] = useState("");
+  const [report, setReport] = useState(null);
+  const [compatibilityReport, setCompatibilityReport] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [meta, setMeta] = useState({ id: "", name: "", provider: "", version: "1", license: "", data_format: "GeoJSON", sensor: "Sentinel-2", label_schema: "", local_path: "", sha256: "", spatial_resolution: "", geographic_coverage: "", supported_tasks: "" });
+  const [aoiName, setAoiName] = useState("");
+  const [geometry, setGeometry] = useState('{"type":"Polygon","coordinates":[[[75,30],[76,30],[76,31],[75,31],[75,30]]]}');
+  const [sampleText, setSampleText] = useState('[{"sample_id":"tile-1","spatial_block_id":"block-1","longitude":75.2,"latitude":30.2},{"sample_id":"tile-2","spatial_block_id":"block-2","longitude":75.5,"latitude":30.5},{"sample_id":"tile-3","spatial_block_id":"block-3","longitude":75.8,"latitude":30.8}]');
+  const [splitName, setSplitName] = useState("Spatial holdout");
+  const [datasetForSplit, setDatasetForSplit] = useState("");
+  const [aoiForSplit, setAoiForSplit] = useState("");
+  const registerAgriFieldNet = async () => {
+    setBusy(true); setNotice("");
+    try {
+      const created = await request("/datasets/import/agrifieldnet", { method: "POST", body: "{}" });
+      setNotice(`Verified local import registered: ${created.name}. Dataset validation remains a separate step.`);
+      await refresh();
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+  const refresh = async (search = query) => {
+    setLoadingRows(true);
+    try {
+      const [datasetData, aois] = await Promise.all([
+        request(`/datasets?q=${encodeURIComponent(search)}`), request("/aois")
+      ]);
+      setRows(datasetData);
+      setAoiRows(aois);
+    } finally { setLoadingRows(false); }
+  };
+  useEffect(() => { refresh("").catch((error) => setNotice(error.message)); }, []);
+  const createDataset = async (event) => {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const metadata = { ...meta, supported_tasks: meta.supported_tasks.split(",").map((part) => part.trim()).filter(Boolean) };
+      ["local_path", "sha256", "spatial_resolution", "geographic_coverage"].forEach((key) => { if (!metadata[key]) delete metadata[key]; });
+      const created = await request("/datasets", { method: "POST", body: JSON.stringify({ id: meta.id, name: meta.name, provider: meta.provider, metadata }) });
+      setNotice(`Dataset ${created.name} registered. Validate its file before using it.`);
+      setMeta((current) => ({ ...current, id: "", name: "", provider: "" }));
+      await refresh();
+    } catch (error) { setNotice(typeof error.message === "string" ? error.message : JSON.stringify(error.message)); }
+    finally { setBusy(false); }
+  };
+  const validateDataset = async (id) => {
+    setBusy(true); setNotice("");
+    try { setReport(await request(`/datasets/${encodeURIComponent(id)}/validate`, { method: "POST", body: "{}" })); }
+    catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+  const checkCompatibility = async (id) => {
+    setBusy(true); setNotice("");
+    try { setCompatibilityReport(await request(`/datasets/${encodeURIComponent(id)}/compatibility?task=crop%20mapping`)); }
+    catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+  const createAoi = async (event) => {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await request("/aois", { method: "POST", body: JSON.stringify({ name: aoiName, geometry: JSON.parse(geometry), metadata: { source: "researcher-provided GeoJSON" } }) });
+      setNotice(`AOI saved (${result.area_km2} km², approximate).`); setAoiName(""); setAoiForSplit(result.id); await refresh();
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+  const createSplit = async (event) => {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await request("/splits", { method: "POST", body: JSON.stringify({ name: splitName, dataset_id: datasetForSplit, aoi_id: aoiForSplit, samples: JSON.parse(sampleText), seed: 42 }) });
+      setNotice(`Spatial split ${result.id} saved. ${result.validation.sample_count} samples; no spatial block crosses splits.`);
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
   return <>
-    <PageHeading eyebrow="DATA CATALOG" title="Datasets & imagery" subtitle="Metadata catalog only; imagery has not been ingested or validated for evaluation." />
-    <div className="dataset-summary"><div className="dataset-summary-icon"><Database size={20} /></div><div><strong>Data sources for a reproducible study</strong><span>This starter app catalogs representative sources. No imagery is downloaded or evaluated by the demo API.</span></div><span className="illustrative-tag">CATALOG ONLY</span></div>
-    <section className="panel dataset-panel"><div className="panel-heading"><div><h2>Catalog entries</h2><p>Registry metadata only; no source is currently available for model evaluation.</p></div><span className="count-badge">{datasets.length} sources</span></div><div className="table-wrap"><table><thead><tr><th>DATASET</th><th>PROVIDER</th><th>SPATIAL SCALE</th><th>COVERAGE</th><th>DATA TYPE</th><th>STATUS</th></tr></thead><tbody>{datasets.map((d) => <tr key={d.id}><td><span className="dataset-name"><span className="dataset-mini-icon"><Satellite size={14} /></span><strong>{d.name}</strong></span></td><td>{d.provider}</td><td>{d.resolution}</td><td>{d.coverage}</td><td>{d.type}</td><td><span className={`data-status ${d.status === "Available for evaluation" ? "status-ready" : ""}`}><i />{d.status}</span></td></tr>)}</tbody></table></div></section>
+    <PageHeading eyebrow="DATA CATALOG" title="Datasets & imagery" subtitle="Register authorized metadata, inspect local files, and prepare spatial study inputs." />
+    {loadingRows && <div className="loading-state" aria-live="polite">Loading datasets and areas of interest…</div>}
+    <div className="dataset-summary"><div className="dataset-summary-icon"><Database size={20} /></div><div><strong>Local dataset registry</strong><span>Files stay where they are under AGRIFM_ASSET_ROOT. Registration checks the complete import manifest and file sizes; inspect compatibility separately.</span></div><button disabled={busy} onClick={registerAgriFieldNet}>Register local AgriFieldNet import</button></div>
+    {notice && <div className="notice-banner" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
+    {!loadingRows && !notice && !rows.length && <div className="result-empty"><strong>No datasets match this search.</strong><span>Change the search or register dataset metadata to continue.</span></div>}
+    <section className="panel dataset-panel"><div className="panel-heading"><div><h2>Catalog entries</h2><p>Search and inspect registered metadata.</p></div><span className="count-badge">{rows.length} sources</span></div><label className="catalog-search">Search datasets<input value={query} onChange={(event) => { const value = event.target.value; setQuery(value); refresh(value).catch((error) => setNotice(error.message)); }} placeholder="Name, sensor, license, coverage…" /></label><div className="table-wrap"><table><thead><tr><th>DATASET</th><th>PROVIDER</th><th>SPATIAL SCALE</th><th>COVERAGE</th><th>DATA TYPE</th><th>STATUS</th><th>VALIDATION</th><th>COMPATIBILITY</th></tr></thead><tbody>{rows.map((d) => <tr key={d.id}><td><span className="dataset-name"><span className="dataset-mini-icon"><Satellite size={14} /></span><strong>{d.name}</strong></span></td><td>{d.provider}</td><td>{d.resolution}</td><td>{d.coverage}</td><td>{d.type}</td><td><span className="data-status"><i />{d.status}</span></td><td><button disabled={busy} onClick={() => validateDataset(d.id)}>Inspect / validate</button></td><td><button disabled={busy} onClick={() => checkCompatibility(d.id)}>Check task compatibility</button></td></tr>)}</tbody></table></div></section>
+    {report && <section className="panel dataset-report"><h2>Validation report: {report.dataset_id}</h2><p>Status: <strong>{report.status}</strong> · file checksum: {report.file_verified ? "verified" : "not verified"}</p><pre>{JSON.stringify(report, null, 2)}</pre></section>}
+    {compatibilityReport && <section className="panel dataset-report"><h2>Compatibility report: {compatibilityReport.dataset_id}</h2><p>Status: <strong>{compatibilityReport.status}</strong> · declared metadata checks only</p><pre>{JSON.stringify(compatibilityReport, null, 2)}</pre></section>}
+    <div className="dataset-tools-grid">
+      <section className="panel dataset-tool"><h2>Register dataset metadata</h2><p>Import a local manifest reference. The API does not upload or copy data.</p><form onSubmit={createDataset}>
+        {[["id","Identifier"],["name","Name"],["provider","Source / provider"],["version","Version"],["license","License"],["data_format","Format (GeoJSON, CSV, GeoTIFF, ZIP)"],["sensor","Sensor"],["label_schema","Label schema"],["local_path","Path under AGRIFM_ASSET_ROOT"],["sha256","Expected SHA-256"],["spatial_resolution","Spatial resolution"],["geographic_coverage","Geographic coverage"],["supported_tasks","Supported tasks (comma separated)"]].map(([key,label]) => <label className="dataset-form-field" key={key}>{label}<input value={meta[key]} onChange={(event) => setMeta({ ...meta, [key]: event.target.value })} required={! ["local_path","sha256","spatial_resolution","geographic_coverage","supported_tasks"].includes(key)} /></label>)}
+        <button disabled={busy} type="submit">Register metadata</button></form></section>
+      <section className="panel dataset-tool"><h2>Area of interest</h2><p>Validate and save a WGS84 GeoJSON polygon. Area is an approximate summary.</p><form onSubmit={createAoi}><label className="dataset-form-field">AOI name<input required value={aoiName} onChange={(event) => setAoiName(event.target.value)} /></label><label className="dataset-form-field">GeoJSON geometry<textarea rows={7} value={geometry} onChange={(event) => setGeometry(event.target.value)} /></label><button disabled={busy} type="submit">Validate and save AOI</button></form><ul>{aoiRows.map((aoi) => <li key={aoi.id}>{aoi.name} · {aoi.area_km2} km² · {aoi.metadata.crs}</li>)}</ul></section>
+      <section className="panel dataset-tool"><h2>Spatial block split</h2><p>Samples sharing a block are kept together. Every sample needs coordinates inside the AOI; leakage is checked before saving.</p><form onSubmit={createSplit}><label className="dataset-form-field">Split name<input value={splitName} onChange={(event) => setSplitName(event.target.value)} /></label><label className="dataset-form-field">Dataset<select required value={datasetForSplit} onChange={(event) => setDatasetForSplit(event.target.value)}><option value="">Choose dataset</option>{rows.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label className="dataset-form-field">AOI<select required value={aoiForSplit} onChange={(event) => setAoiForSplit(event.target.value)}><option value="">Choose AOI</option>{aoiRows.map((aoi) => <option key={aoi.id} value={aoi.id}>{aoi.name}</option>)}</select></label><label className="dataset-form-field">Samples with unique IDs, spatial_block_id, longitude and latitude<textarea rows={8} value={sampleText} onChange={(event) => setSampleText(event.target.value)} /></label><button disabled={busy} type="submit">Assign and validate split</button></form></section>
+    </div>
     <div className="info-columns"><div className="panel info-card"><div className="info-icon blue"><Satellite size={17} /></div><h3>Optical imagery</h3><p>Sentinel-2 Level-2A provides multispectral surface reflectance at 10 m for visible, near-infrared, and selected shortwave-infrared bands.</p><span>Source: Copernicus Data Space Ecosystem</span></div><div className="panel info-card"><div className="info-icon purple"><Layers3 size={17} /></div><h3>Radar complement</h3><p>Sentinel-1 SAR can support observations through cloud cover and contribute a complementary signal to optical imagery.</p><span>Source: Copernicus Data Space Ecosystem</span></div><div className="panel info-card"><div className="info-icon amber"><ShieldCheck size={17} /></div><h3>Ground truth matters</h3><p>Model evaluation requires documented, spatially aligned labels and a held-out split that prevents geographic leakage.</p><span>Project recommendation</span></div></div>
   </>;
 }

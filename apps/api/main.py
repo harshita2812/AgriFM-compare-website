@@ -31,10 +31,10 @@ WEATHER_API_BASE = os.environ.get(
 MODELS = [
     {
         "id": "prithvi",
-        "name": "Prithvi-EO-2.0",
+        "name": "Prithvi-EO-2.0-300M",
         "provider": "IBM / NASA",
         "family": "EO foundation model",
-        "parameters": "600M",
+        "parameters": "300M",
         "modality": "Multispectral",
         "description": "A geospatial foundation model pretrained on Harmonized Landsat Sentinel-2 data.",
         "color": "#2e7257",
@@ -98,7 +98,7 @@ DATASETS: list[DatasetRecord] = [
     {"id": "sentinel2", "name": "Sentinel-2 L2A", "provider": "Copernicus / ESA", "resolution": "10 m", "coverage": "2017–present", "type": "Multispectral imagery", "status": "Metadata only"},
     {"id": "sen1floods", "name": "Sen1Floods11", "provider": "NASA / ESA", "resolution": "10 m", "coverage": "Multi-region", "type": "SAR labels", "status": "Reference"},
     {"id": "s1s2", "name": "Sentinel-1 + Sentinel-2", "provider": "Copernicus / ESA", "resolution": "10 m", "coverage": "2017–present", "type": "SAR + optical", "status": "Metadata only"},
-    {"id": "crop-calendar", "name": "Regional crop calendar", "provider": "Illustrative project metadata", "resolution": "District-level", "coverage": "India", "type": "Seasonal context", "status": "Reference"},
+    {"id": "crop-calendar", "name": "Regional crop calendar", "provider": "Illustrative project metadata", "resolution": "District-level", "coverage": "India", "type": "Seasonal context priors, not observations", "status": "Reference"},
     {"id": "cropharvest", "name": "CropHarvest labels (candidate)", "provider": "CropHarvest contributors", "resolution": "Mixed-source polygons", "coverage": "Global; exact study-region overlap unverified", "type": "Binary and generalized crop labels", "status": "Metadata only"},
     {"id": "sickle", "name": "SICKLE (reference)", "provider": "SICKLE authors / IIIT-Delhi", "resolution": "3 m, 10 m, 30 m labels", "coverage": "Cauvery Delta, Tamil Nadu; 2,370 sequences, 388 plots (2018–2021)", "type": "Multi-sensor time series, crop/date/yield labels", "status": "Reference"},
 ]
@@ -184,13 +184,13 @@ class FarmerAdvisoryRequest(BaseModel):
 
 
 class CropRecommendationRequest(BaseModel):
-    nitrogen: float = Field(ge=0, le=300)
-    phosphorus: float = Field(ge=0, le=300)
-    potassium: float = Field(ge=0, le=300)
-    temperature: float = Field(ge=-20, le=60)
-    humidity: float = Field(ge=0, le=100)
+    nitrogen: float = Field(ge=0, le=140, description="Unit unspecified by dataset source; observed benchmark range 0-140")
+    phosphorus: float = Field(ge=5, le=145, description="Unit unspecified by dataset source; observed benchmark range 5-145")
+    potassium: float = Field(ge=5, le=205, description="Unit unspecified by dataset source; observed benchmark range 5-205")
+    temperature: float = Field(ge=8.825674745, le=43.67549305, description="degrees Celsius; benchmark range 8.83-43.68")
+    humidity: float = Field(ge=14.25803981, le=99.98187601, description="percent; benchmark range 14.26-99.98")
     ph: float = Field(ge=0, le=14)
-    rainfall: float = Field(ge=0, le=1000)
+    rainfall: float = Field(ge=20.21126747, le=298.5601175, description="mm; benchmark range 20.21-298.56")
 
 
 def run_disclosure_fields(provenance: dict[str, Any] | None) -> dict[str, Any]:

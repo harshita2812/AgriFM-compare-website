@@ -2,6 +2,8 @@ const apiOrigin = process.env.AGRIFM_API_ORIGIN || "http://127.0.0.1:8000";
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
+  // Keep the production output separate so an active local dev server can stay up during builds.
+  distDir: process.env.NODE_ENV === "production" ? ".next-build" : ".next",
   experimental: {
     externalDir: true,
   },

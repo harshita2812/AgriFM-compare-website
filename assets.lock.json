@@ -26,6 +26,8 @@
       "url": "https://zenodo.org/records/7338613/files/pretrain-vit-base-e199.pth?download=1",
       "license": "CC-BY-4.0",
       "license_url": "https://zenodo.org/records/7338613",
+      "reference_code_license": "CC-BY-NC-4.0",
+      "reference_code_url": "https://github.com/sustainlab-group/SatMAE/blob/main/LICENSE",
       "revision": "Zenodo record 7338613, revision 2; SatMAE code commit 0b210aceb37a14bbbd897110db5b104b3271d818",
       "size_bytes": 1338694433,
       "sha256": "cfce145a0c88ee7f85ab639158d2456319b264d1560185af4f8f021c79d4ed19",
@@ -97,26 +99,30 @@
     {
       "id": "sentinel-2-l2a-earth-search",
       "url": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a",
-      "license": "STAC collection declares proprietary; underlying Sentinel terms need item-level resolution",
+      "license": "Copernicus Sentinel data: free, full and open basis; credit per Sentinel Data Legal Notice",
       "revision": "Collection sentinel-2-l2a; item selection pending",
       "size_bytes": null,
       "sha256": null,
       "fetched_at": null,
       "coverage": "AOIs pending; existing Western Uttar Pradesh point is in Delhi/NCR",
       "status": "blocked",
-      "reason": "No tile will be downloaded until the catalog license declaration and study AOIs are resolved."
+      "reason": "No tile will be downloaded until the catalog license declaration and study AOIs are resolved.",
+      "license_url": "https://dataspace.copernicus.eu/terms-and-conditions",
+      "license_verification_note": "Official Copernicus Data Space terms, section 3: Sentinel data access and use is free, full and open; attribution is required."
     },
     {
       "id": "sentinel-1-grd-earth-search",
       "url": "https://earth-search.aws.element84.com/v1/collections/sentinel-1-grd",
-      "license": "STAC collection declares proprietary; underlying Sentinel terms need item-level resolution",
+      "license": "Copernicus Sentinel data: free, full and open basis; credit per Sentinel Data Legal Notice",
       "revision": "Collection sentinel-1-grd; item selection pending",
       "size_bytes": null,
       "sha256": null,
       "fetched_at": null,
       "coverage": "AOIs pending; CROMA requires matching SAR and optical chips",
       "status": "blocked",
-      "reason": "No tile will be downloaded until the catalog license declaration and study AOIs are resolved."
+      "reason": "No tile will be downloaded until the catalog license declaration and study AOIs are resolved.",
+      "license_url": "https://dataspace.copernicus.eu/terms-and-conditions",
+      "license_verification_note": "Official Copernicus Data Space terms, section 3: Sentinel data access and use is free, full and open; attribution is required."
     },
     {
       "id": "esa-worldcover-2021-v200",

@@ -42,6 +42,31 @@ npm run test:ui
 
 Open the Next.js URL (normally `http://localhost:3000`). FastAPI docs are available at `http://127.0.0.1:8000/docs`; API health check: `/api/health`. The Next.js development server proxies `/api/*` to FastAPI at `http://127.0.0.1:8000`; set `AGRIFM_API_ORIGIN` to override that origin. SQLite is created and seeded at `backend/agrifm.db` on first API startup. The database file is excluded from Git. Copy `.env.example` to `.env` to configure the D: drive asset root; the database remains SQLite by default.
 
+For a fresh Windows PowerShell setup, run these commands from the repository root. In terminal 1:
+
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In terminal 2:
+
+```powershell
+npm install
+npm run dev
+```
+
+Use a third terminal for verification after both servers are running:
+
+```powershell
+npm run test:api
+npm run test:ui
+npm run build
+```
+
 The Next.js application is in `apps/web/app/`; FastAPI startup is in `apps/api/main.py`, its SQLAlchemy schema and connection layer are in `apps/api/models.py` and `apps/api/db.py`, and route groups are in `apps/api/routers/`. The prior Vite entry point remains available through `npm run dev:vite` and `npm run build:vite` for compatibility.
 
 ### Database
@@ -117,9 +142,9 @@ The API tests start an isolated temporary SQLite database and exercise real HTTP
 
 ## Trained crop recommendation model
 
-The 2,200-row [crop dataset](/c:/Users/HARSHITA/Downloads/crop_dataset_rag_ready.json) was converted from RAG text records into seven numeric features: nitrogen, phosphorus, potassium, temperature, humidity, soil pH, and rainfall. `ml/train_crop_recommendation.py` trains a seeded Random Forest pipeline with an 80/20 stratified split and writes the model artifact to `ml/artifacts/`.
+The existing 2,200-row crop benchmark file is expected at `%AGRIFM_DATA_ROOT%\crop_dataset_rag_ready.json`; set `AGRIFM_DATA_ROOT` to its local directory before training. The seeded Random Forest is evaluated with 5-fold stratified cross-validation and majority-class and stratified-random baselines. Its score is an experimental benchmark only, not field accuracy. The Kaggle source page was reachable, but its license metadata could not be verified in this environment; the derived local file provenance is also unverified. Do not redistribute the file until those terms are checked.
 
-The held-out test accuracy is 99.32%. This is a soil-and-climate recommendation model, not a plant-disease classifier; the saved Plant Disease Detection HTML contains no model or image dataset and was not used for training.
+The former single holdout statistic is retired. Input ranges are bounded to the observed benchmark range (pH is checked against 0?14); N/P/K units are unspecified by the source. This is a planning suggestion only, never field accuracy or an agronomic recommendation.
 
 Retrain after changing the dataset:
 
@@ -155,3 +180,58 @@ The latest implementation adds:
 - Verified asset inventory, readiness reporting, and scheduled asset re-verification.
 - Asset-gated evaluation jobs, multiclass metrics, block-bootstrap confidence intervals, and geographic split utilities.
 - Explicit blocked results while task-compatible labels, imagery, AOIs, split files, and supported inference adapters remain unavailable.
+
+## Dataset, AOI, and split workflows
+
+### Reproducible AgriFieldNet baseline
+
+The existing 13-class Random Forest baseline is separate from the approved six-class, five-region foundation-model study. Run it with the JSON configuration:
+
+```powershell
+.\\.venv\\Scripts\\python.exe ml\\pipeline\\run_agrifieldnet_baseline.py --config configs\\agrifieldnet_baseline.json
+```
+
+CLI values override JSON configuration. The runner persists a Joblib artifact, test predictions, field-ID split manifest, SHA-256 values, dependency versions, run ID/timestamps, Git revision, and metrics. It remains a field-ID-held-out pixel benchmark, not a regional-generalization or foundation-model result.
+
+For an all-tile field-ID cross-validation run:
+
+```powershell
+.\\.venv\\Scripts\\python.exe ml\\pipeline\\run_agrifieldnet_baseline.py --config configs\\agrifieldnet_baseline.json --max-pixels-per-tile 100 --n-estimators 100 --n-splits 5
+```
+
+The three-tile option uses `--max-tiles 3` and remains an explicitly labeled smoke test.
+
+### AgriFieldNet public benchmark import
+
+The project includes a resumable acquisition utility for AgriFieldNet India v1.0. It checks the upstream CC BY 4.0 license/DOI, lists the public inventory, enforces a size ceiling, and records per-object lengths and SHA-256 values. The release is about 331 MB. A researcher must retain attribution to Radiant Earth Foundation / IDinsight and cite DOI `10.34911/rdnt.wu92p1`. To acquire it on Windows, first set `AGRIFM_ASSET_ROOT`, then explicitly accept the license:
+
+```powershell
+$env:AGRIFM_ASSET_ROOT = "D:\AgriFM-assets"
+.\.venv\Scripts\python.exe ml\pipeline\acquire_agrifieldnet.py --asset-root D:\AgriFM-assets --download --accept-license CC-BY-4.0 --max-gib 1 --workers 32
+```
+
+The command resumes from its completed manifest after interruption and refuses to overwrite unverified files. Run `python ml/pipeline/inspect_agrifieldnet.py D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0 --output docs\agrifieldnet_validation.json` from the repository root to inspect all rasters; this requires the geospatial extras in `requirements-ml.txt`. In the running app, open **Datasets** and choose **Register local AgriFieldNet import**. Initial registration checks the manifest's license/DOI and checksum, plus every listed file's presence and length; repeat registration reuses the record when its manifest hash is unchanged. The acquisition command computes per-object SHA-256 values while downloading. Registration does not validate a study AOI, create a spatial split, or certify foundation-model input compatibility.
+
+The observed import counts and raster checks are recorded in [the research-source register](docs/RESEARCH_DATA_SOURCES.md) and [validation report](docs/agrifieldnet_validation.json). The public test partition contains field-ID maps but no class masks, so it cannot be used for held-out class metrics.
+
+The Datasets page uses the FastAPI catalog APIs. Researchers can search the registry, register structured metadata, inspect a local file, and request a task-compatibility report. Dataset registration records metadata only; files are not uploaded or copied. A `local_path` must resolve inside `AGRIFM_ASSET_ROOT`. File inspection supports GeoJSON/JSON, CSV, ZIP listings, and GeoTIFF when the optional `rasterio` package is installed. Provide an expected SHA-256 to verify file identity. A verified hash does not establish the dataset's license, label quality, or scientific suitability.
+
+Structured metadata is stored as JSON on the dataset record. Required fields for a new registration are `version`, `license`, `data_format`, `sensor`, and `label_schema`; optional fields include `citation`, `download_url`, `local_path`, `sha256`, `supported_tasks`, `supported_crops`, `supported_regions`, `supported_models`, `bands`, `spatial_resolution`, `image_size`, `temporal_coverage`, `geographic_coverage`, and `coverage_bounds` in `[min_lon, min_lat, max_lon, max_lat]` order. `GET /api/datasets/{id}/compatibility` reports each declared constraint as compatible, incompatible, or unverified. Missing declarations are never treated as a compatibility pass.
+
+Custom AOIs can be saved at `POST /api/aois` as GeoJSON Polygon or MultiPolygon geometry in WGS84 longitude/latitude coordinates. The API validates coordinate bounds, ring closure, distinct vertices, self-intersections, and non-zero area. It returns bounds and an equirectangular area estimate for display only; this estimate is not suitable for surveying or legal boundaries. `GET /api/aois` lists saved shapes. For AOI/dataset coverage checks, declare `coverage_bounds` in dataset metadata and request `GET /api/datasets/{id}/compatibility?aoi_id={aoi-id}`. Unknown coverage is reported as unverified.
+
+Create spatial block holdout splits at `POST /api/splits` with a dataset ID, AOI ID, and sample records containing unique `sample_id`, researcher-assigned `spatial_block_id`, `longitude`, and `latitude`. The server verifies that each point is inside the selected AOI, groups samples by block, deterministically assigns blocks using the supplied seed (default 42) to 70/15/15 train/validation/test targets, and verifies that no block crosses splits. At least three blocks are required. Splits and their SHA-256 are persisted and listed by `GET /api/splits`; `POST /api/splits/validate` can check explicit assignments. The service does not invent block geometries: block IDs must come from a documented spatial grid or study protocol. Dataset split creation is a preparation step and does not make the dataset ready for evaluation.
+
+Evaluation readiness now lists the selected model, checkpoint, adapter, dataset, imagery, labels, AOI, split, leakage, runtime, and evaluation-configuration checks. Each blocker includes its reason, required format, source, resolution step, and whether automation or researcher verification is available. Comparison setup remains separate from evaluation jobs. From a saved comparison, choose **Check readiness & create evaluation job**; `GET /api/evaluations/jobs` and `/api/evaluations/jobs/{id}` expose its readiness report and history. Jobs can be rechecked or cancelled. They remain blocked when verified labels, imagery, split provenance, or a supported model adapter is missing. No adapter currently maps the available checkpoints to the approved crop-segmentation task, so no inference or metrics are produced.
+
+The extension contract for future model/task adapters is in `ml/adapters.py`; unsupported pairs fail closed. The existing metric helpers calculate real multiclass metrics when given aligned predictions and reference labels, but no current model adapter supplies valid predictions for this task. Do not interpret metadata validation, split assignment, or a saved job as an experimental result.
+
+## Original research evaluation preflight
+
+Run the fail-closed preflight before any five-region, six-class foundation-model evaluation:
+
+```powershell
+.\.venv\Scripts\python.exe ml\pipeline\research_evaluation.py D:\AgriFM-assets\evaluations\research-manifest.json --output D:\AgriFM-assets\evaluations\research-preflight.json
+```
+
+The preflight requires the approved task, exact six-class schema, five-region manifest, approved AOIs and geometry hashes, imagery/labels/split manifests, model checkpoint hashes, registered segmentation-head versions, and block-bootstrap configuration. Exit code `2` and status `BLOCKED` mean no inference was run. A preflight pass validates readiness only; it does not fabricate or replace real evaluation evidence.

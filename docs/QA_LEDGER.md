@@ -1,5 +1,45 @@
 # AgriFM Compare QA Ledger
 
+### Phase 7 — independent baseline verification (2026-12-01)
+
+- The current HEAD was verified as c8a2917.
+- A real three-tile field-ID-held-out smoke run produced run ID `0fd2496d-1b40-44fa-a206-c9bd26d3c5ba`.
+- Saved predictions were reloaded and independently recalculated; overall accuracy, macro F1, weighted F1, mIoU, and confusion matrix matched the JSON report.
+- The Joblib artifact reloads with 10 input features and matching SHA-256.
+- Train/test field-ID overlap was zero.
+- The result remains limited to 71 test pixels and is not spatial/regional generalization.
+- The full six-class, five-region foundation-model comparison remains blocked.
+
+### Phase 6 — real separate baseline execution (2026-12-01)
+
+- Added `ml/pipeline/run_agrifieldnet_baseline.py`, a real Random Forest pixel baseline for the imported AgriFieldNet 13-class release.
+- Uses 12-band raster discovery, global field-ID holdout, real model training/prediction, multiclass metrics, joblib artifact and JSON provenance reporting.
+- Added explicit `study_config.py` describing the five regions and the six approved primary-task classes without inventing approved AOI geometry.
+- The foundation-model five-region, six-class pipeline remains blocked because exact approved AOIs, task-compatible labels for all six classes, matching imagery, spatial manifests, and verified FMs/segmentation heads are still unavailable.
+- A three-tile real-data smoke completed with 195 sampled pixels, 10 training fields, 2 held-out fields, and 10 estimators. Metrics were non-null and explicitly labeled as a separate benchmark only.
+- `npm run test:api`: 39 tests passed, 0 failures, 1 skip.
+- `npm run build`: Next.js production build passed.
+
+### Phase 5 — dataset and evaluation workflows (2026-11-30)
+
+- Added structured dataset metadata, local-file inspection and checksum verification, compatibility reports, WGS84 AOIs, point-in-AOI validation, deterministic spatial-block assignments, leakage checks, and persisted split hashes.
+- Expanded evaluation readiness with adapter, imagery, labels, AOI, split, leakage, runtime, and evaluation-configuration checks; each blocker now includes an actionable resolution path.
+- Connected saved comparisons to blocked evaluation jobs, persisted readiness manifests, job history, cancellation, and recheck controls. Fixed saved-run lookup in the job API.
+- Added adapter registration contract with fail-closed behavior. No available checkpoint adapter can produce predictions for the approved segmentation task, so no model inference or metrics were generated.
+- Expanded the Datasets page, comparison job controls, and evaluation-history page to use the live APIs. Added API and Playwright coverage for these workflows.
+
+Latest Phase 5 validation:
+
+| Command | Result | Exit code |
+|---|---:|---:|
+| `npm.cmd run test:api` | 32 passed, 0 failed | 0 |
+| `npm.cmd run test:ui` | 12 passed, 0 failed | 0 |
+| `npm.cmd run build` | Next.js production build passed | 0 |
+| `.venv\Scripts\python.exe -m py_compile ...` | Passed for changed API, geospatial, adapter, and test modules | 0 |
+| `git diff --check` | Passed | 0 |
+
+Both application servers were started locally and exercised by the live-API Playwright run. The workflow test created researcher metadata, an AOI, a spatial split, and a blocked/cancelled job. These test records were written only to the isolated local verification database. The approved task remains blocked on authorized, task-compatible labels and imagery, defined AOIs/block assignments for the intended study, and model-specific segmentation adapters.
+
 ## Scope and evidence
 
 ### Phase 4 — approved protocol and evaluation foundations (2026-11-20)

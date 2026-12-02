@@ -16,10 +16,10 @@ from sklearn.preprocessing import OneHotEncoder
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DOWNLOADS = Path(r"C:\Users\HARSHITA\Downloads")
+DATA_ROOT = Path(os.environ.get("AGRIFM_DATA_ROOT", ROOT / "ml" / "data"))
 ARTIFACTS = Path(os.environ.get(
     "AGRIFM_ARTIFACT_ROOT",
-    r"D:\AgriFM-assets\models\agrifm",
+    ROOT / "ml" / "artifacts",
 ))
 
 
@@ -41,10 +41,8 @@ AGRonomic_FEATURES = [
     "Pest_Hotspots",
     "Weed_Coverage",
     "Pest_Damage",
-    "Crop_Growth_Stage",
-    "Expected_Yield",
-    "Crop_Health_Label",
 ]
+TARGET_PROXY_COLUMNS = {"Expected_Yield", "Crop_Health_Label", "Crop_Growth_Stage"}
 
 
 def safe_read(path: Path, sep: str = ",") -> pd.DataFrame:
@@ -58,13 +56,15 @@ class FileError(FileNotFoundError):
 
 
 def train_agriculture_model(seed: int) -> dict:
-    path = DOWNLOADS / "agriculture_dataset.csv"
+    path = DATA_ROOT / "agriculture_dataset.csv"
     frame = safe_read(path)
     missing_features = [name for name in AGRonomic_FEATURES if name not in frame.columns]
     if missing_features:
         raise ValueError(f"Missing agriculture features: {missing_features}")
     if "Crop_Type" not in frame.columns:
         raise ValueError("agriculture_dataset.csv does not contain Crop_Type")
+    if TARGET_PROXY_COLUMNS.intersection(AGRonomic_FEATURES):
+        raise ValueError("Target leakage: crop target proxies must not be model inputs")
 
     x = frame[AGRonomic_FEATURES]
     y = frame["Crop_Type"].astype(str)
@@ -92,7 +92,9 @@ def train_agriculture_model(seed: int) -> dict:
     return {
         "task": "supervised_crop_type",
         "model_type": "ExtraTreesClassifier",
-        "dataset": str(path),
+        "dataset": "agriculture_dataset.csv",
+        "data_status": "synthetic data, not validated",
+        "field_validation": "unverified",
         "dataset_rows": len(frame),
         "train_rows": len(x_train),
         "test_rows": len(x_test),
@@ -106,8 +108,8 @@ def train_agriculture_model(seed: int) -> dict:
 
 
 def train_calendar_prior(seed: int) -> dict:
-    monthly_path = DOWNLOADS / "india_crop_calendar_2018_monthly_features.csv"
-    long_path = DOWNLOADS / "india_crop_calendar_2018_long.csv"
+    monthly_path = DATA_ROOT / "india_crop_calendar_2018_monthly_features.csv"
+    long_path = DATA_ROOT / "india_crop_calendar_2018_long.csv"
     frame = safe_read(monthly_path)
     long_frame = safe_read(long_path)
     frame = frame.merge(
@@ -162,7 +164,8 @@ def train_calendar_prior(seed: int) -> dict:
     return {
         "task": "district_crop_calendar_prior",
         "model_type": "RandomForestClassifier",
-        "dataset": str(monthly_path),
+        "dataset": "india_crop_calendar_2018_monthly_features.csv",
+        "output_interpretation": "priors, not observations",
         "eligible_rows": len(usable),
         "train_rows": len(x_train),
         "test_rows": len(x_test),
@@ -182,26 +185,26 @@ def train_calendar_prior(seed: int) -> dict:
 def build_manifest(seed: int) -> dict:
     agriculture = train_agriculture_model(seed)
     calendar = train_calendar_prior(seed)
-    sources = safe_read(DOWNLOADS / "sources_and_references.csv")
-    qa = json.loads((DOWNLOADS / "qa_summary.json").read_text(encoding="utf-8"))
+    sources = safe_read(DATA_ROOT / "sources_and_references.csv")
+    qa = json.loads((DATA_ROOT / "qa_summary.json").read_text(encoding="utf-8"))
     return {
         "schema_version": 1,
         "seed": seed,
         "supervised_models": [agriculture, calendar],
         "provenance": {
-            "source_registry": str(DOWNLOADS / "sources_and_references.csv"),
+            "source_registry": "sources_and_references.csv",
             "source_rows": len(sources),
             "qa_summary": qa,
             "supplementary_not_used_as_training_labels": [
-                str(DOWNLOADS / "crop_dataset_rag_ready.json"),
-                str(DOWNLOADS / "ifa_india_crop_calendar_monthly.csv"),
-                str(DOWNLOADS / "ccfi_india_seasonal_activities.csv"),
+                "crop_dataset_rag_ready.json",
+                "ifa_india_crop_calendar_monthly.csv",
+                "ccfi_india_seasonal_activities.csv",
             ],
             "duplicates_or_reference_only": [
-                str(DOWNLOADS / "india_crop_calendar_2018_long.csv"),
-                str(DOWNLOADS / "india_crop_calendar_2018_long.jsonl"),
-                str(DOWNLOADS / "india_crop_calendar_2018_monthly_features.csv"),
-                str(DOWNLOADS / "crop_calendar_gaul1.csv"),
+                "india_crop_calendar_2018_long.csv",
+                "india_crop_calendar_2018_long.jsonl",
+                "india_crop_calendar_2018_monthly_features.csv",
+                "crop_calendar_gaul1.csv",
             ],
             "gaul1_reason": "Global unit-level reference; not an India training file.",
             "crop_calendar_reason": "Calendar windows are priors, not observed phenology.",

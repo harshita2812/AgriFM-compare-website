@@ -31,13 +31,16 @@ def seed_database(
     with closing(connect()) as conn:
         conn.execute("UPDATE models SET values_json = '{}', is_demo = TRUE")
         conn.execute("UPDATE regions SET is_demo = TRUE")
-        conn.execute("UPDATE datasets SET is_demo = TRUE")
         for model in models:
             conn.execute(
                 """INSERT INTO models
                    (id, name, provider, family, parameters, modality, description, color, values_json, is_demo)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', TRUE)
-                   ON CONFLICT DO NOTHING""",
+                   ON CONFLICT(id) DO UPDATE SET
+                     name = excluded.name, provider = excluded.provider,
+                     family = excluded.family, parameters = excluded.parameters,
+                     modality = excluded.modality, description = excluded.description,
+                     color = excluded.color, is_demo = TRUE""",
                 tuple(model[key] for key in ("id", "name", "provider", "family", "parameters", "modality", "description", "color")),
             )
         for region in regions:

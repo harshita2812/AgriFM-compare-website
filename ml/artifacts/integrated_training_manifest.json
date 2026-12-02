@@ -5,7 +5,7 @@
     {
       "task": "supervised_crop_type",
       "model_type": "HistGradientBoostingClassifier",
-      "dataset": "C:\\Users\\HARSHITA\\Downloads\\agriculture_dataset.csv",
+      "dataset": "agriculture_dataset.csv",
       "dataset_rows": 212019,
       "train_rows": 169615,
       "test_rows": 42404,
@@ -42,13 +42,20 @@
         "Rice": 21243,
         "Wheat": 126991
       },
-      "test_accuracy": 0.5989529289689652,
-      "macro_f1": 0.24972714669183801
+      "test_accuracy": null,
+      "macro_f1": null,
+      "data_status": "synthetic data, not validated",
+      "evaluation_status": "invalidated_target_leakage",
+      "target_leakage_columns": [
+        "Expected_Yield",
+        "Crop_Health_Label",
+        "Crop_Growth_Stage"
+      ]
     },
     {
       "task": "district_crop_calendar_prior",
       "model_type": "RandomForestClassifier",
-      "dataset": "C:\\Users\\HARSHITA\\Downloads\\india_crop_calendar_2018_monthly_features.csv",
+      "dataset": "india_crop_calendar_2018_monthly_features.csv",
       "eligible_rows": 3013,
       "train_rows": 2410,
       "test_rows": 603,
@@ -140,11 +147,12 @@
         "season_source == pdf",
         "crop_mapping_confidence == high",
         "row_quality == parsed"
-      ]
+      ],
+      "output_interpretation": "priors, not observations"
     }
   ],
   "provenance": {
-    "source_registry": "C:\\Users\\HARSHITA\\Downloads\\sources_and_references.csv",
+    "source_registry": "sources_and_references.csv",
     "source_rows": 11,
     "qa_summary": {
       "source_rows": 6381,
@@ -202,15 +210,15 @@
       "duplicate_district_crop_season_rows": 61
     },
     "supplementary_not_used_as_training_labels": [
-      "C:\\Users\\HARSHITA\\Downloads\\crop_dataset_rag_ready.json",
-      "C:\\Users\\HARSHITA\\Downloads\\ifa_india_crop_calendar_monthly.csv",
-      "C:\\Users\\HARSHITA\\Downloads\\ccfi_india_seasonal_activities.csv"
+      "crop_dataset_rag_ready.json",
+      "ifa_india_crop_calendar_monthly.csv",
+      "ccfi_india_seasonal_activities.csv"
     ],
     "duplicates_or_reference_only": [
-      "C:\\Users\\HARSHITA\\Downloads\\india_crop_calendar_2018_long.csv",
-      "C:\\Users\\HARSHITA\\Downloads\\india_crop_calendar_2018_long.jsonl",
-      "C:\\Users\\HARSHITA\\Downloads\\india_crop_calendar_2018_monthly_features.csv",
-      "C:\\Users\\HARSHITA\\Downloads\\crop_calendar_gaul1.csv"
+      "india_crop_calendar_2018_long.csv",
+      "india_crop_calendar_2018_long.jsonl",
+      "india_crop_calendar_2018_monthly_features.csv",
+      "crop_calendar_gaul1.csv"
     ],
     "gaul1_reason": "Global unit-level reference; not an India training file.",
     "crop_calendar_reason": "Calendar windows are priors, not observed phenology.",

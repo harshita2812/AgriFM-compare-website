@@ -25,7 +25,7 @@
     ]
   },
   "final_reconstruction_mse": 0.00919883452107509,
-  "artifact": "C:\\Users\\HARSHITA\\Downloads\\AgriFM-compare-website\\ml\\artifacts\\sentinel_autoencoder.pt",
+  "artifact": "ml/artifacts/sentinel_autoencoder.pt",
   "purpose": "unsupervised representation learning only",
   "not_supervised_crop_training": true
 }

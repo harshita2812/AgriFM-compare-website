@@ -33,9 +33,52 @@
     "rice",
     "watermelon"
   ],
-  "dataset": "C:\\Users\\HARSHITA\\Downloads\\crop_dataset_rag_ready.json",
+  "dataset": "crop_dataset_rag_ready.json",
+  "dataset_source": "https://www.kaggle.com/datasets/atharvaingle/crop-recommendation-dataset",
+  "source_license_status": "declared_unverified",
+  "source_license_note": "Kaggle page license metadata could not be retrieved from this environment; verify before redistribution or reuse.",
+  "dataset_sha256": "7c8a6e705a2a8a64a4a054bf53a33981af94192cec85dc06aa692edab6ffac6d",
   "dataset_rows": 2200,
-  "test_rows": 440,
-  "seed": 42,
-  "accuracy": 0.9931818181818182
+  "dataset_size_bytes": 777229,
+  "evaluation": {
+    "method": "5-fold stratified cross-validation",
+    "seed": 42,
+    "scoring": "accuracy",
+    "fold_scores": [
+      0.9954545454545455,
+      0.9954545454545455,
+      0.9977272727272727,
+      0.9977272727272727,
+      0.990909090909091
+    ],
+    "mean": 0.9954545454545455,
+    "std": 0.0027835110713444818,
+    "baselines": {
+      "majority_class": {
+        "fold_scores": [
+          0.045454545454545456,
+          0.045454545454545456,
+          0.045454545454545456,
+          0.045454545454545456,
+          0.045454545454545456
+        ],
+        "mean": 0.045454545454545456,
+        "std": 0.0
+      },
+      "stratified_random": {
+        "fold_scores": [
+          0.05227272727272727,
+          0.05227272727272727,
+          0.05227272727272727,
+          0.05227272727272727,
+          0.05227272727272727
+        ],
+        "mean": 0.05227272727272727,
+        "std": 0.0
+      }
+    },
+    "status": "experimental; source license and derived-file provenance unverified",
+    "field_accuracy": null
+  },
+  "seed": 42
 }

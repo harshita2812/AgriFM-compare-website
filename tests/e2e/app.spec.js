@@ -356,10 +356,12 @@ test("retry recovers after a transient dashboard API failure", async ({ page }) 
 });
 
 test("Datasets page registers only the complete local AgriFieldNet import", async ({ page }) => {
+  test.setTimeout(300000);
   await page.goto("/");
   await page.locator(".nav-item").filter({ hasText: "Datasets" }).click();
   await page.getByRole("button", { name: "Register local AgriFieldNet import" }).click();
-  await expect(page.locator(".notice-banner")).toContainText("Verified local import registered");
+  // Registration checks every file in the 17,644-object import manifest on disk, which can take minutes.
+  await expect(page.locator(".notice-banner")).toContainText("Verified local import registered", { timeout: 240000 });
   await expect(page.locator(".dataset-panel tbody")).toContainText("AgriFieldNet Competition v1.0");
 });
 

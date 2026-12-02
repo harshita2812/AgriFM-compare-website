@@ -1,5 +1,24 @@
 # AgriFM Compare QA Ledger
 
+### Phase 8 — evaluation-night demo readiness and frozen-encoder probe (2026-12-02/03)
+
+| Command | Result |
+|---|---|
+| `.venv\Scripts\python.exe -m pytest -q` | 71 passed, 1 skipped (authorized fixture absent), 0 failed |
+| `npm run test:api` | Ran 68, OK (skipped=1) |
+| `npm run test:ui` | 18 passed, 0 failed (production build; fresh SQLite; `AGRIFM_ASSET_ROOT=D:\AgriFM-assets`) |
+| `npm run build` | Compiled successfully |
+| `python -m ml.pipeline.run_frozen_probe_comparison ... --max-iter 1000` | Completed: run `b80445c0-14cb-4b6d-ab64-9f63fae8989d`; `sample_identity_with_reference.matches = true`; all heads converged |
+| `python scripts/summarize_benchmark.py` | Printed the comparison table; every row's provenance is `verified` (prediction artifact SHA-256 re-checked) |
+
+Findings fixed:
+- The hygiene test scanned the gitignored `.next-build` output.
+- The baseline status showed whichever CV report was newest, not the largest completed run.
+- The Compare page overflowed by 584 px at 400 px width. Causes: a `nowrap` table with long blocked reasons, and `<select>` elements sized to long option labels.
+- Copy that said "no inference/no measured scores" was no longer accurate once the AgriFieldNet probe existed. It now distinguishes the 13-class benchmark from the six-class study.
+
+Scope: the AgriFieldNet 13-class benchmark only. The six-class, five-region study is still blocked.
+
 ### Phase 7 — independent baseline verification (2026-12-01)
 
 - The current HEAD was verified as c8a2917.

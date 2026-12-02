@@ -1,0 +1,78 @@
+# Final status (evaluation-night, 2026-12-02/03)
+
+## Baseline at the start of the night (Phase 0)
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | 56 passed, **1 failed**, 1 skipped. The hygiene test scanned the gitignored `apps/web/.next-build` build output. |
+| `npm run test:api` | 54 run, 53 passed, 1 skipped |
+| `npm run build` | Passed |
+| `npm run test:ui` | 10 passed, 4 failed. The suite ran against stale servers from an earlier session that held ports 3000/8000, so the result is not meaningful. |
+
+## Final verification
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python.exe -m pytest -q` | **71 passed, 1 skipped, 0 failed** |
+| `npm run test:api` (unittest discovery) | **68 run: 67 passed, 1 skipped, 0 failed** |
+| `npm run test:ui` (Playwright, production build, fresh SQLite, `AGRIFM_ASSET_ROOT=D:\AgriFM-assets`) | **18 passed, 0 failed** |
+| `npm run build` | **Passed** |
+
+The skip is the authorized crop-recommendation fixture (`crop_dataset_rag_ready.json`), which is not on this machine. A skip is not a pass.
+
+New UI checks include:
+- No console errors on any of the 8 pages.
+- No horizontal overflow at 400 px width. This caught and fixed two real overflow bugs: a nowrap benchmark table, and long `<select>` options.
+- Displayed metrics equal the API values read from the reports.
+
+## What works
+
+- **One-command demo:** `run_demo.ps1` starts the API and the production web server, then opens the browser. It creates `.venv` and installs `node_modules` if they are missing.
+- **Missing assets:** every endpoint returns 200, or a 404/409 with a message, when `AGRIFM_ASSET_ROOT` does not exist. The UI shows "Asset folder not found" or "No measured benchmark report found" instead of crashing.
+- **Overview:** shows the latest real result. That is the scaled spectral-RF grouped 5-fold CV, run `78b3b2c8-16bb-462a-83f5-19992881fb09`. The values come from the report JSON through `/api/evaluations/baseline/status`, under the label "13-class AgriFieldNet baseline, not the six-class study".
+- **Compare models:** has a measured comparison table and a CI bar chart from `/api/evaluations/comparison`, with a scope banner. Provenance is `verified` only when the out-of-fold prediction artifact re-hashes to the SHA-256 recorded in its report.
+- **Methodology:** lists the eight owner decisions as "future work", each with a recommended default and the fail-closed preflight command.
+
+## What is real (measured, from report files)
+
+| Result | Run ID | Source report |
+|---|---|---|
+| Spectral RF, all-tile scaled CV (171,738 px): acc 0.567 ± 0.011, present-class macro F1 0.276 ± 0.019, mIoU 0.189 ± 0.010 | `78b3b2c8-16bb-462a-83f5-19992881fb09` | `D:\AgriFM-assets\evaluations\phase3-cv-scaled\agrifieldnet_spectral_rf_report.json` |
+| Spectral RF on the shared probe sample (70,881 px) | `d998d050-20f4-4a42-8c8b-48b7890b3b82` | `...\phase3-cv-reduced-v2\agrifieldnet_spectral_rf_report.json` |
+| Spectral linear head, frozen ResNet-50 and frozen Prithvi-EO-2.0-300M linear probes (same sample and folds) | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` | `...\phase4-frozen-probe\agrifieldnet_probe_*_report.json` |
+
+The full table with confidence intervals is in [`../evaluation/latest_run.md`](../evaluation/latest_run.md) and [`../../docs/EVALUATION_DEMO.md`](../../docs/EVALUATION_DEMO.md).
+
+**Headline:** on present-class macro F1:
+
+| Model | Macro F1 | 95% CI |
+|---|---:|---|
+| Prithvi | 0.271 | 0.254–0.290 |
+| Spectral RF | 0.266 | 0.257–0.278 |
+| ResNet-50 | 0.256 | 0.240–0.279 |
+
+The intervals overlap, so no winner is claimed.
+
+## What is blocked
+
+- **SatMAE and CROMA probes:** no adapter was implemented in the timebox. CROMA's radar branch also has no Sentinel-1 input. Both are written as BLOCKED reports with these reasons.
+- **The six-class, five-region foundation-model study:** blocked on eight owner decisions (five AOIs, Cotton, class schema, label source). See [`remaining_blockers.md`](remaining_blockers.md). No six-class metric exists.
+- **Spatial or leave-one-region-out validation and fine-tuning:** not attempted.
+- **Authorized crop-recommendation fixture:** not available, so its test is skipped.
+
+## Decisions made autonomously (logged)
+
+1. Stopped stale project servers from an earlier session that held ports 3000/8000: an old uvicorn and a Next dev server.
+2. Ran the probe on the reduced-v2 sampling config (100 px/tile, 25 px/field). The host has 5.9 GB RAM with about 1 GB free. This config allows an exact like-for-like comparison with an existing real RF run. The scaled RF run is shown separately as a reference on a different sample.
+3. AgriFieldNet bands are uint8 DN, not reflectance. Every encoder therefore gets label-free dataset band z-scores instead of the published reflectance mean/std. The statistics include test-fold pixels (no labels are used). This is documented in every report.
+4. The first probe pass (`max_iter=300`) left the Prithvi head unconverged. I reran the heads with `max_iter=1000` on cached features, and all fits converged. The first pass is archived and not served.
+5. The baseline-status endpoint now prefers the largest completed CV run over the newest file.
+6. `*.sqlite`, `*.sqlite3` and leftover `agrifm-*-test-*/` directories are gitignored, so no database is committed.
+
+## How to start the demo
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
+```
+
+Then follow [`docs/EVALUATION_DEMO.md`](../../docs/EVALUATION_DEMO.md).

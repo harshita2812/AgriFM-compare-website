@@ -1,0 +1,139 @@
+# Evaluation demo script (7 minutes)
+
+**Start:** `powershell -ExecutionPolicy Bypass -File .\run_demo.ps1` from the repository root. It starts FastAPI (port 8000) and the Next.js production server (port 3000), then opens `http://127.0.0.1:3000`. Measured results need the asset folder (default `D:\AgriFM-assets`, change it with `-AssetRoot`). Without that folder the app still runs and says the assets weren't found.
+
+**Rule for every number you quote:** it comes from a report JSON under `D:\AgriFM-assets\evaluations\`. The UI reads it through `/api/evaluations/comparison` and `/api/evaluations/baseline/status`. Don't round numbers by hand. Read them off the screen or from `python scripts/summarize_benchmark.py`.
+
+## 0:00–1:00 · Overview: frame the project honestly
+
+- Click **Overview**. Point at the amber status banner: *"The six-class, five-region study has not been evaluated on ground-truth data."*
+- Point at **Latest measured result**. Read the scope tag aloud: *"13-class AgriFieldNet baseline, not the six-class study."*
+- Quote it: spectral Random Forest, grouped field-ID 5-fold CV, run `78b3b2c8-16bb-462a-83f5-19992881fb09`, 171,738 pixels from 5,551 fields:
+  - overall accuracy **0.567 ± 0.011** (95% CI 0.555–0.579)
+  - present-class macro F1 **0.276 ± 0.019**
+  - mIoU **0.189 ± 0.010**
+  - Source: `D:\AgriFM-assets\evaluations\phase3-cv-scaled\agrifieldnet_spectral_rf_report.json`. The report path is printed under the card.
+- Say: *"Accuracy is high relative to macro F1 because AgriFieldNet is dominated by Wheat, Mustard and fallow land. Macro F1 shows the minority classes are hard."*
+
+## 1:00–3:30 · Compare models: the measured comparison
+
+- Click **Compare models**. Read the **Scope** banner: AgriFieldNet, 13 classes, frozen encoder + linear probe, not the six-class five-region study, not spatial generalisation.
+- Walk through the table, top to bottom. Every row uses **the same 70,881 pixels from 5,489 fields and the same five folds**. The pipeline checked this against the RF reference report (`sample_identity_with_reference.matches = true`):
+  1. Spectral RF (run `d998d050…`): the classical baseline on the same sample.
+  2. Spectral bands + linear head: the same linear head with no encoder, which isolates what the encoders add.
+  3. ResNet-50 ImageNet (frozen) + linear head: a conventional pretrained CNN.
+  4. Prithvi-EO-2.0-300M (frozen) + linear head: the geospatial foundation model.
+  5. SatMAE, CROMA: **Blocked**. Read the reason from the row; their adapters weren't built in the timebox.
+- Switch **Chart metric** between Macro F1 and mIoU. The whiskers are 95% field-ID cluster-bootstrap CIs. *"If the whiskers overlap, I don't claim a winner."*
+- Point at the **Provenance** column: `verified` means the API re-hashed the saved out-of-fold prediction file and it matched the SHA-256 recorded in the report.
+- Numbers to quote: see [Measured results](#measured-results-to-quote) below.
+
+## 3:30–4:30 · Model library and datasets
+
+- **Model library**: the catalogue cards still say *Not evaluated* for the six-class task. That's correct.
+- **Datasets**: AgriFieldNet v1.0 (CC-BY-4.0, 1,165 training tiles) is the only labelled data on disk. Click *Inspect / validate* to show the manifest and checksum check.
+
+## 4:30–6:00 · Methodology: what's blocked and why
+
+- Click **Methodology**. Scroll to **Six-class, five-region study — future work**. It lists eight owner decisions (five AOIs, Cotton handling, class schema, label source), each with a recommended default.
+- Show the command at the bottom. It's the preflight that fails closed (exit 2) until those decisions are recorded. *"The six-class runner is future work. I haven't produced or estimated a six-class number."*
+
+## 6:00–7:00 · Reproducibility
+
+- **Evaluation history** shows blocked jobs with their readiness reports. No metrics are attached.
+- The commands that produced the results:
+
+```powershell
+# Spectral RF baseline (already run; reused)
+.\.venv\Scripts\python.exe -m ml.pipeline.run_agrifieldnet_baseline --help
+# Frozen-encoder comparison (this run)
+.\.venv\Scripts\python.exe -m ml.pipeline.run_frozen_probe_comparison `
+  --dataset-root D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0 `
+  --asset-root D:\AgriFM-assets --output-dir D:\AgriFM-assets\evaluations\phase4-frozen-probe `
+  --reference-report D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\agrifieldnet_spectral_rf_report.json
+# Print the table straight from the reports
+.\.venv\Scripts\python.exe scripts\summarize_benchmark.py
+```
+
+## Measured results to quote
+
+Status: AVAILABLE · probe run `b80445c0-14cb-4b6d-ab64-9f63fae8989d` · sample identical to RF reference: True
+
+| Model | Method | Accuracy | Macro F1 (present) | Weighted F1 | mIoU | Provenance | Run ID |
+|---|---|---:|---:|---:|---:|---|---|
+| Spectral bands (10) + Random Forest | random forest on 10 spectral bands | 0.562 ± 0.015 [0.551, 0.573] | 0.266 ± 0.008 [0.257, 0.278] | 0.575 ± 0.014 [0.563, 0.586] | 0.184 ± 0.008 [0.178, 0.193] | verified | `d998d050-20f4-4a42-8c8b-48b7890b3b82` |
+| Spectral bands (10) + linear head | linear probe (no encoder) | 0.585 ± 0.010 [0.571, 0.599] | 0.180 ± 0.003 [0.175, 0.185] | 0.519 ± 0.009 [0.503, 0.535] | 0.133 ± 0.004 [0.129, 0.138] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| ResNet-50 ImageNet (frozen) + linear head | frozen encoder + linear probe | 0.520 ± 0.009 [0.506, 0.533] | 0.256 ± 0.016 [0.240, 0.279] | 0.516 ± 0.011 [0.501, 0.529] | 0.170 ± 0.009 [0.159, 0.185] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| Prithvi-EO-2.0-300M (frozen) + linear head | frozen encoder + linear probe | 0.557 ± 0.007 [0.544, 0.572] | 0.271 ± 0.012 [0.254, 0.290] | 0.555 ± 0.007 [0.540, 0.569] | 0.185 ± 0.009 [0.172, 0.196] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| SatMAE ViT-Base | frozen encoder + linear probe | Blocked | Blocked | Blocked | Blocked | not run | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| CROMA base | frozen encoder + linear probe | Blocked | Blocked | Blocked | Blocked | not run | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+
+Cells: mean ± sample SD over 5 grouped field-ID folds [field-ID cluster bootstrap 95% CI].
+- ResNet-50 ImageNet (frozen) + linear head: 195.24 ms per 256×256 tile (CPU, batch 1)
+- Prithvi-EO-2.0-300M (frozen) + linear head: 2086.13 ms per 256×256 tile (CPU, batch 1)
+- SatMAE ViT-Base blocked: Not run: no SatMAE group-channel ViT adapter was implemented within the evaluation-night timebox. The checkpoint is pinned and present, but its fMoW-Sentinel band grouping and normalisation have not been reconciled with AgriFieldNet uint8 bands.
+- CROMA base blocked: Not run: no CROMA adapter was implemented within the timebox, and AgriFieldNet provides no Sentinel-1 SAR for CROMA's paired radar/optical encoder (the optical-only branch was not attempted).
+- Reference (different sample): Spectral bands (10) + Random Forest run `78b3b2c8-16bb-462a-83f5-19992881fb09`, 171738 pixels: accuracy 0.567 ± 0.011 [0.555, 0.579]
+
+Output of `python scripts/summarize_benchmark.py`. Every value is read verbatim from the report JSONs in `D:\AgriFM-assets\evaluations\phase4-frozen-probe\` (probe run `b80445c0-14cb-4b6d-ab64-9f63fae8989d`) and `D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\` (RF run `d998d050-20f4-4a42-8c8b-48b7890b3b82`).
+
+**How to say it (the honest reading):**
+- On present-class macro F1 the confidence intervals of the spectral RF (0.266), ResNet-50 probe (0.256) and Prithvi probe (0.271) **overlap**, so **no model is a clear winner**.
+- Prithvi has the highest point estimate on macro F1 and mIoU, but the difference is within noise.
+- The spectral linear head has the highest accuracy (0.585) but the lowest macro F1 (0.180). It predicts the majority classes well and the minority classes poorly, which is why macro F1 is the headline metric.
+- The frozen ImageNet ResNet-50 is below the spectral RF on accuracy (0.520 vs 0.562), and its macro-F1 interval overlaps.
+- Prithvi costs about 10× ResNet-50's CPU time per tile (2,086 ms vs 195 ms).
+
+**Convergence:** all linear heads converged with `max_iter=1000` (Prithvi needed 510–573 iterations). An earlier pass with `max_iter=300` (run `db3483c5…`) left the Prithvi head unconverged. It is archived in `phase4-frozen-probe\archive-maxiter300-db3483c5\`, the API does not show it, and its Prithvi macro F1 was 0.269 versus 0.271 here.
+
+
+## Q&A cheat sheet
+
+**Why 13 classes and not your six?**
+AgriFieldNet is the only licensed, field-labelled crop dataset we have locally. Its classes are AgriFieldNet's own (Wheat, Mustard, Lentil, …, Rice), and it covers parts of UP, Rajasthan, Odisha and Bihar. That doesn't match our six classes or five regions, and there's no Cotton. So it's a separate benchmark, and I never present it as the six-class study.
+
+**Why a frozen encoder with a linear probe instead of fine-tuning?**
+It's CPU only: 8 cores and 5.9 GB RAM, with no GPU. A linear probe on frozen features is the standard, cheap way to measure representation quality. It needs one forward pass per tile, and every model gets the identical head (StandardScaler + multinomial logistic regression, C = 1.0, not tuned). So any difference comes from the representation, not from tuning. Fine-tuning would probably raise all the numbers, and it's future work.
+
+**Why grouped CV by field ID?**
+Pixels from one field are highly correlated. A random pixel split would put the same field in train and test and inflate the scores. Grouping by field ID guarantees no field appears on both sides (`field_kfold`, seed 42). It's still *field-level*, not spatial: neighbouring fields can be in different folds. The reports record a centroid-distance diagnostic and say explicitly that spatial generalisation is NOT supported.
+
+**What leakage controls are there?**
+- Grouped field-ID folds, with fold overlap checked.
+- The linear head and scaler are fitted on training folds only.
+- C is fixed, so there's no tuning on test folds.
+- The bootstrap resamples fields, not pixels.
+- Checkpoints are SHA-256 verified at runtime and loaded with strict key matching, so random weights can't slip in.
+
+Two limitations I state openly:
+1. Input normalisation uses label-free band statistics over all sampled pixels, including test-fold pixels.
+2. Encoder features come from 16×16 (ResNet) or ~18×18 px (Prithvi) receptive cells. Those can overlap a neighbouring field, so the context isn't strictly field-isolated.
+
+**Why no six-class result?**
+Eight owner decisions are unresolved: five AOI boundaries, Cotton handling, the class schema and the label source. Without approved AOIs and licensed six-class labels there's nothing honest to evaluate. The Methodology page lists each decision with a recommended default and the command that runs once they're resolved.
+
+**Why are SatMAE and CROMA blocked?**
+Their checkpoints are pinned and present, but I didn't build their adapters in the timebox. SatMAE needs its fMoW-Sentinel band grouping reconciled with our bands. CROMA is a paired radar/optical model, and AgriFieldNet has no Sentinel-1. They're marked BLOCKED with the exact reason, not given made-up numbers.
+
+**Is Prithvi used correctly?**
+- Its HLS bands B02, B03, B04, B05 (NIR-narrow), B06 and B07 (SWIR) are mapped to Sentinel-2 B02, B03, B04, B8A, B11 and B12.
+- It runs on a single time step, using the first temporal slice of its positional embedding.
+- Tiles are resized 256→224.
+- One caveat: AgriFieldNet bands are 8-bit rescaled, not reflectance. So I standardise each band with dataset statistics instead of Prithvi's published reflectance mean/std. The radiometric match isn't verified, and that may handicap Prithvi.
+
+**Limitations**
+- It's a 13-class benchmark, not the target task.
+- The validation is field-level, not spatial.
+- It uses a single date with no temporal stack.
+- Inputs are 8-bit, not reflectance.
+- Only a linear probe was run, with no fine-tuning.
+- It was CPU-constrained, so the reduced sample of 100 px per tile and 25 px per field was used.
+- Two of the four foundation models are blocked.
+
+**Future work**
+- Resolve the eight decisions.
+- Acquire licensed six-class labels and aligned Sentinel-2 time series for the five AOIs.
+- Build a spatial-block, leave-one-region-out split.
+- Add the SatMAE and CROMA adapters.
+- Train segmentation heads (and fine-tune if a GPU is available).
+- Report with the spatial-block bootstrap.

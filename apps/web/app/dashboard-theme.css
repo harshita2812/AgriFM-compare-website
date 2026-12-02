@@ -971,3 +971,15 @@ tbody tr:hover td {
   .headline-grid { grid-template-columns: 1fr 1fr; }
   .measured-cell strong { font-size: 15px; }
 }
+/* Keep measured-results panels inside the viewport; wide tables/charts scroll inside their own wrapper. */
+.measured-headline, .measured-comparison, .owner-decisions { min-width: 0; max-width: 100%; }
+.measured-comparison .table-wrap, .ci-chart-wrap { max-width: 100%; overflow-x: auto; }
+.benchmark-table th, .benchmark-table td { white-space: normal; }
+.benchmark-table td { min-width: 120px; }
+.benchmark-table td[colspan] { min-width: 260px; }
+.benchmark-table .sub-cell { overflow-wrap: anywhere; }
+/* Long option labels (registered datasets, saved runs) must not widen the page on phones. */
+.comparison-layout > *, .form-grid > *, .field, .select-wrap { min-width: 0; }
+.select-wrap select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+.saved-select { max-width: 100%; min-width: 0; }
+.saved-select select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }

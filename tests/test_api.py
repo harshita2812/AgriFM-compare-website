@@ -181,7 +181,10 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIs(methodology.get("is_demo"), True)
         self.assertTrue(any("unevaluated until Phase-II" in step for step in methodology["protocol"]))
-        self.assertTrue(any("proposed" in metric["description"].lower() for metric in methodology["metrics"]))
+        # Metrics may be calculated for the separate AgriFieldNet benchmark, but must say they are not six-class results.
+        self.assertTrue(any("not yet calculated for the" in metric["description"] and "six-class" in metric["description"]
+                            for metric in methodology["metrics"]))
+        self.assertEqual(len(methodology["owner_decisions"]), 8)
         self.assertFalse(any("used here as the primary ranking metric" in metric["description"] for metric in methodology["metrics"]))
 
     def test_api_does_not_accept_or_store_uploads(self):

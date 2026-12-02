@@ -106,7 +106,8 @@ DATASETS: list[DatasetRecord] = [
 EVALUATION_BLOCK_REASON = (
     "Evaluation is blocked: task-compatible five-crop ground-truth labels and verified Sentinel "
     "imagery chips are unavailable, the Western-UP AOI and spatial-block assignments are unresolved, "
-    "and model inference adapters are not implemented. No inference has been run; performance metrics remain null."
+    "and no six-class segmentation head exists (the frozen ResNet-50/Prithvi adapters serve only the separate "
+    "AgriFieldNet 13-class linear probe). No six-class inference has been run; six-class metrics remain null."
 )
 
 

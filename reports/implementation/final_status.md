@@ -18,6 +18,13 @@
 | `npm run test:ui` (Playwright, production build, fresh SQLite, `AGRIFM_ASSET_ROOT=D:\AgriFM-assets`) | **18 passed, 0 failed** |
 | `npm run build` | **Passed** |
 
+**Fresh-environment check (Phase 5):**
+- **Fresh virtualenv** (`py -3.12 -m venv`, then `pip install -r requirements.txt -r requirements-dev.txt`, without the ML extras):
+  - pytest: 67 passed, 5 skipped. The skips are the 4 torch-dependent encoder tests and the fixture.
+  - uvicorn with no asset root returned 200 for `/api/health`, `/api/dashboard`, `/api/evaluations/comparison`, `/api/methodology`, `/api/data/readiness` and `/api/evaluations/baseline/status`.
+- **`npm ci`:** 0 vulnerabilities.
+- **`run_demo.ps1`, starting with no build output:** built the app, started both servers, and printed the URL. Playwright then passed 18/18 against the launched demo.
+
 The skip is the authorized crop-recommendation fixture (`crop_dataset_rag_ready.json`), which is not on this machine. A skip is not a pass.
 
 New UI checks include:

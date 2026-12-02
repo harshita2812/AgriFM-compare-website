@@ -17,6 +17,153 @@ from apps.api.routers.catalog import create_run, get_runs
 
 router = APIRouter()
 
+METRIC_KEYS = ("overall_accuracy", "macro_f1_present", "macro_f1_all_13_classes", "weighted_f1", "mIoU")
+COMPARISON_SCOPE = (
+    "AgriFieldNet Competition v1.0 · 13 source classes · pixel classification · grouped field-ID 5-fold CV "
+    "(seed 42) · frozen encoder + linear probe. This is NOT the six-class, five-region study and does not "
+    "demonstrate spatial generalisation."
+)
+_HASH_CACHE: dict[tuple[str, float], str] = {}
+
+
+def _asset_root() -> Path:
+    return Path(os.environ.get("AGRIFM_ASSET_ROOT", core.ROOT)).expanduser().resolve()
+
+
+def _file_sha256(path: Path) -> str:
+    key = (str(path), path.stat().st_mtime)
+    if key not in _HASH_CACHE:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        _HASH_CACHE[key] = digest.hexdigest()
+    return _HASH_CACHE[key]
+
+
+def summarize_metrics(report: dict[str, Any]) -> dict[str, Any] | None:
+    """Fold mean/std and field-bootstrap 95% CI, read verbatim from a report."""
+    cross_validation = report.get("cross_validation") or {}
+    summary = cross_validation.get("summary") or {}
+    intervals = (cross_validation.get("field_bootstrap") or {}).get("confidence_intervals") or {}
+    if not summary:
+        return None
+    return {
+        key: {
+            "mean": summary.get(key, {}).get("mean"),
+            "std": summary.get(key, {}).get("std"),
+            "ci_lower": intervals.get(key, {}).get("lower"),
+            "ci_upper": intervals.get(key, {}).get("upper"),
+        }
+        for key in METRIC_KEYS if key in summary
+    }
+
+
+def provenance_check(report: dict[str, Any]) -> tuple[str, list[str]]:
+    """``verified`` only when a pipeline-produced report's prediction artifact re-hashes to its record."""
+    problems = []
+    for field in ("run_id", "git_revision", "dataset_manifest_sha256", "cross_validation"):
+        if not report.get(field):
+            problems.append(f"Report field missing: {field}.")
+    predictions = report.get("cross_validation_predictions")
+    expected = report.get("cross_validation_predictions_sha256")
+    if not predictions or not expected:
+        problems.append("No out-of-fold prediction artifact is recorded.")
+    else:
+        path = Path(predictions)
+        if not path.is_file():
+            problems.append(f"Prediction artifact not found: {path}")
+        elif _file_sha256(path) != expected:
+            problems.append("Prediction artifact SHA-256 does not match the report.")
+    return ("verified" if not problems else "unverified"), problems
+
+
+def _read_report(path: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _comparison_row(report: dict[str, Any], path: Path, kind: str) -> dict[str, Any]:
+    blocked = report.get("evaluation_status") == "BLOCKED"
+    provenance_status, problems = ("not_applicable", []) if blocked else provenance_check(report)
+    encoder = report.get("encoder") or {}
+    configuration = report.get("configuration") or {}
+    return {
+        "model": report.get("model", "random_forest" if kind == "rf" else None),
+        "model_id": report.get("model_id", "spectral-random-forest" if kind == "rf" else None),
+        "model_name": report.get("model_name", "Spectral bands (10) + Random Forest" if kind == "rf" else None),
+        "method": "random forest on 10 spectral bands" if kind == "rf" else (
+            "linear probe (no encoder)" if report.get("model") == "spectral" else "frozen encoder + linear probe"),
+        "status": "BLOCKED" if blocked else "MEASURED",
+        "evaluation_status": report.get("evaluation_status"),
+        "blocked_reason": report.get("blocked_reason"),
+        "run_id": report.get("run_id"),
+        "report_path": str(path),
+        "report_sha256": _file_sha256(path),
+        "provenance_status": provenance_status,
+        "provenance_problems": problems,
+        "sample_pixel_count": report.get("cross_validation_sample_count"),
+        "sample_field_count": report.get("cross_validation_field_count"),
+        "configuration": {key: configuration.get(key) for key in (
+            "seed", "n_splits", "max_pixels_per_tile", "max_pixels_per_field", "n_estimators") if key in configuration},
+        "checkpoint_sha256": (encoder.get("checkpoint") or {}).get("sha256"),
+        "inference_ms_per_tile": encoder.get("inference_ms_per_tile"),
+        "metrics": None if blocked else summarize_metrics(report),
+    }
+
+
+def build_comparison(asset_root: Path) -> dict[str, Any]:
+    if not asset_root.is_dir():
+        return {"status": "ASSETS_UNAVAILABLE", "scope": COMPARISON_SCOPE, "asset_root_available": False,
+                "rows": [], "reference_rows": [], "probe_run_id": None,
+                "message": f"Asset root not found: {asset_root}. Set AGRIFM_ASSET_ROOT to show measured results."}
+    evaluations_dir = asset_root / "evaluations"
+    probe_paths = sorted(evaluations_dir.glob("*/agrifieldnet_probe_*_report.json")) if evaluations_dir.is_dir() else []
+    probe_reports = [(path, report) for path in probe_paths if (report := _read_report(path))
+                     and (report.get("configuration") or {}).get("max_tiles") is None]
+    rf_reports = [(path, report) for path in (sorted(evaluations_dir.glob("*/agrifieldnet_spectral_rf_report.json"))
+                  if evaluations_dir.is_dir() else []) if (report := _read_report(path))
+                  and report.get("evaluation_status") == "CROSS_VALIDATED_BASELINE"]
+    probe_run_id = None
+    rows: list[dict[str, Any]] = []
+    reference_rf_path = None
+    sample_matches = None
+    if probe_reports:
+        latest = max(probe_reports, key=lambda item: item[1].get("completed_at") or "")[1]
+        probe_run_id = latest.get("run_id")
+        identity = latest.get("sample_identity_with_reference") or {}
+        sample_matches = identity.get("matches")
+        reference_rf_path = identity.get("reference_report") if sample_matches else None
+        if reference_rf_path:
+            rf_match = next(((path, report) for path, report in rf_reports
+                             if str(path.resolve()) == str(Path(reference_rf_path).resolve())), None)
+            if rf_match:
+                rows.append(_comparison_row(rf_match[1], rf_match[0], "rf"))
+        order = {"spectral": 0, "resnet50": 1, "prithvi": 2, "satmae": 3, "croma": 4}
+        same_run = sorted(((path, report) for path, report in probe_reports if report.get("run_id") == probe_run_id),
+                          key=lambda item: order.get(item[1].get("model"), 99))
+        rows.extend(_comparison_row(report, path, "probe") for path, report in same_run)
+    reference_rows = [_comparison_row(report, path, "rf") for path, report in rf_reports
+                      if not reference_rf_path or str(path.resolve()) != str(Path(reference_rf_path).resolve())]
+    reference_rows.sort(key=lambda row: -(row["sample_pixel_count"] or 0))
+    return {
+        "status": "AVAILABLE" if rows else ("BASELINE_ONLY" if reference_rows else "NOT_RUN"),
+        "scope": COMPARISON_SCOPE,
+        "asset_root_available": True,
+        "probe_run_id": probe_run_id,
+        "sample_matches_reference": sample_matches,
+        "rows": rows,
+        "reference_rows": reference_rows,
+        "message": None if rows else "No frozen-encoder comparison report is available yet.",
+    }
+
+
+@router.get("/api/evaluations/comparison")
+def get_benchmark_comparison() -> dict[str, Any]:
+    return build_comparison(_asset_root())
+
 
 @router.post("/api/evaluations/jobs")
 def create_evaluation_job(request: core.RunRequest, run_id: str | None = Query(default=None)) -> dict[str, Any]:
@@ -139,7 +286,13 @@ def get_agrifieldnet_baseline_status() -> dict[str, Any]:
             "SMOKE_TEST": "smoke_test",
             "CROSS_VALIDATED_BASELINE": "cross_validated_baseline",
         }.get(evaluation_status)
-        if key and status[key]["status"] == "NOT_RUN":
+        # For the cross-validated baseline prefer the largest completed sample, not the newest file.
+        replace_existing = (
+            key == "cross_validated_baseline"
+            and status[key]["status"] == evaluation_status
+            and int(report.get("cross_validation_sample_count") or 0) > int(status[key].get("sample_pixel_count") or 0)
+        )
+        if key and (status[key]["status"] == "NOT_RUN" or replace_existing):
             status[key] = {
                 "label": status[key]["label"],
                 "status": evaluation_status,
@@ -148,6 +301,10 @@ def get_agrifieldnet_baseline_status() -> dict[str, Any]:
                 "test_pixel_count": report.get("test_pixel_count"),
                 "test_field_count": report.get("test_field_count"),
                 "fold_count": len(report.get("cross_validation", {}).get("folds", [])),
+                "sample_pixel_count": report.get("cross_validation_sample_count"),
+                "sample_field_count": report.get("cross_validation_field_count"),
+                "scope_label": "13-class AgriFieldNet baseline, not the six-class study",
+                "metrics": summarize_metrics(report) if evaluation_status == "CROSS_VALIDATED_BASELINE" else None,
                 "note": (
                     "Smoke-test metrics only; this is not evidence of spatial generalization."
                     if evaluation_status == "SMOKE_TEST"

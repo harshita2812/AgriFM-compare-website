@@ -362,3 +362,69 @@ test("Datasets page registers only the complete local AgriFieldNet import", asyn
   await expect(page.locator(".notice-banner")).toContainText("Verified local import registered");
   await expect(page.locator(".dataset-panel tbody")).toContainText("AgriFieldNet Competition v1.0");
 });
+
+test("measured AgriFieldNet comparison shows report values, CIs, scope banner and blocked models", async ({ page }) => {
+  const comparison = await (await page.request.get("http://127.0.0.1:8000/api/evaluations/comparison")).json();
+  test.skip(comparison.status !== "AVAILABLE", `No frozen-probe report under AGRIFM_ASSET_ROOT (status ${comparison.status}).`);
+  await page.goto("/");
+  await page.locator(".nav-item").nth(1).click();
+  const panel = page.locator(".measured-comparison");
+  await expect(panel.locator(".scope-banner")).toContainText("NOT the six-class, five-region study");
+  await expect(panel.locator(".benchmark-table tbody tr")).toHaveCount(comparison.rows.length);
+  for (const row of comparison.rows) {
+    const tableRow = panel.locator(".benchmark-table tbody tr").filter({ hasText: row.model_name });
+    if (row.status === "BLOCKED") {
+      await expect(tableRow).toContainText("Blocked");
+      await expect(tableRow).toContainText("Not run");
+    } else {
+      // Every displayed number must equal the value in the report-backed API response.
+      await expect(tableRow).toContainText(row.metrics.macro_f1_present.mean.toFixed(3));
+      await expect(tableRow).toContainText(row.metrics.overall_accuracy.ci_lower.toFixed(3));
+      await expect(tableRow).toContainText(row.provenance_status);
+    }
+  }
+  await expect(panel.locator("svg.ci-chart .ci-whisker")).toHaveCount(comparison.rows.filter((row) => row.status !== "BLOCKED").length);
+  await panel.getByLabel("Chart metric").selectOption("mIoU");
+  await expect(panel.locator("svg.ci-chart")).toHaveAttribute("aria-label", /mIoU/);
+});
+
+test("overview headline is read from the cross-validated report with its scope label", async ({ page }) => {
+  const status = await (await page.request.get("http://127.0.0.1:8000/api/evaluations/baseline/status")).json();
+  const item = status.items.find((entry) => entry.status === "CROSS_VALIDATED_BASELINE" && entry.metrics);
+  await page.goto("/");
+  const headline = page.locator(".measured-headline");
+  await expect(headline).toContainText("13-class AgriFieldNet baseline, not the six-class study");
+  if (!item) {
+    await expect(headline).toContainText("No measured benchmark report found");
+    return;
+  }
+  await expect(headline).toContainText(item.metrics.overall_accuracy.mean.toFixed(3));
+  await expect(headline).toContainText(item.metrics.mIoU.mean.toFixed(3));
+  await expect(headline).toContainText(item.run_id);
+});
+
+test("methodology lists the eight owner decisions as future work", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".nav-item").filter({ hasText: "Methodology" }).click();
+  const decisions = page.locator(".owner-decisions");
+  await expect(decisions).toContainText("FUTURE WORK");
+  await expect(decisions.locator(".decision-list li")).toHaveCount(8);
+  await expect(decisions.locator(".future-command code")).toContainText("research_evaluation");
+});
+
+test("every page renders without console errors and without horizontal overflow at phone width", async ({ page }) => {
+  const errors = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 400, height: 860 });
+  await page.goto("/");
+  await expect(page.getByText("API connected")).toBeVisible();
+  for (let index = 0; index < 8; index += 1) {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.locator(".nav-item").nth(index).click();
+    await page.waitForLoadState("networkidle");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `page ${index} overflows horizontally`).toBeLessThanOrEqual(1);
+  }
+  expect(errors).toEqual([]);
+});

@@ -10,7 +10,7 @@ def test_source_docs_and_manifests_have_no_user_paths_or_personal_names():
     absolute_slash_path = "C:" + "/" + "Users" + "/"
     private_name = "HAR" + "SHITA"
     roots = [ROOT / name for name in ("apps", "docs", "ml", "scripts", "tests")]
-    generated = {".next", "node_modules", "__pycache__", ".venv", "dist", "build"}
+    generated = {".next", ".next-build", "node_modules", "__pycache__", ".venv", "dist", "build"}
     files = [ROOT / name for name in ("README.md", "assets.lock.json")]
     for base in roots:
         files.extend(path for path in base.rglob("*") if path.is_file() and path.suffix.lower() in TEXT_SUFFIXES and not generated.intersection(path.parts))

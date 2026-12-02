@@ -19,6 +19,13 @@ from ml.pipeline.acquire_agrifieldnet import EXPECTED_CLASSES
 router = APIRouter()
 
 REGION_NAMES = {region["id"]: region["name"] for region in core.REGIONS}
+SHORT_LABELS = {"random_forest": "Spectral RF", "spectral": "Spectral linear", "resnet50": "ResNet-50", "prithvi": "Prithvi-EO-2.0", "satmae": "SatMAE", "croma": "CROMA"}
+def _short_label(row: dict[str, Any]) -> str:
+    if str(row.get("method", "")).startswith("random forest"):
+        return SHORT_LABELS["random_forest"]
+    return SHORT_LABELS.get(row.get("model"), row["model_name"])
+
+
 SCOPE_LABEL = "AgriFieldNet 13-class baseline, not the six-class study"
 REFERENCE_PREVIOUS_RUN = "d998d050-20f4-4a42-8c8b-48b7890b3b82"
 SEEDED_EXAMPLE_RUN_PREFIX = "seed-"
@@ -91,7 +98,7 @@ def _crop_share(report: dict[str, Any]) -> dict[str, Any]:
     groups = [(EXPECTED_CLASSES.get(int(class_id), f"Class {class_id}"), count) for class_id, count in ranked[:3]]
     other = sum(count for _, count in ranked[3:])
     if other:
-        groups.append((f"Other ({len(ranked) - 3} classes)", other))
+        groups.append(("Other", other))
     # Largest-remainder rounding so the displayed integer percentages sum to exactly 100.
     raw = [count * 100 / total for _, count in groups]
     floors = [int(value) for value in raw]
@@ -101,6 +108,7 @@ def _crop_share(report: dict[str, Any]) -> dict[str, Any]:
         "status": "AVAILABLE",
         "basis": "share of labelled sampled pixels (held-out support summed over the 5 folds)",
         "total_pixels": total,
+        "other_class_count": max(0, len(ranked) - 3),
         "run_id": report.get("run_id"),
         "segments": [{"label": label, "count": count, "percent": percent, "share": count / total}
                      for (label, count), percent in zip(groups, floors)],
@@ -124,35 +132,43 @@ def _activity(comparison: dict[str, Any], baselines: list[tuple[Path, dict[str, 
     rows: list[dict[str, Any]] = []
     for row in comparison.get("rows", []) + comparison.get("reference_rows", []):
         report = _read_report(Path(row["report_path"])) or {}
+        is_rf = str(row.get("method", "")).startswith("random forest")
+        pixels = row.get("sample_pixel_count")
         rows.append({
-            "item": row["model_name"], "task": "AgriFieldNet 13-class " + ("probe" if row.get("model") not in (None, "random_forest") else "CV baseline"),
+            "item": f"{_short_label(row)}" + (f" ({pixels // 1000}k px)" if is_rf and pixels else ""),
+            "task": "CV baseline" if is_rf else "Linear probe",
             "status": "Blocked" if row["status"] == "BLOCKED" else "Completed",
             "date": _parse_date(report.get("completed_at")), "source": "report", "id": row.get("run_id"),
         })
     with closing(connect()) as conn:
-        seen_assets: set[str] = set()
-        for job in conn.execute("SELECT * FROM ingestion_jobs ORDER BY created_at DESC LIMIT 60").fetchall():
+        asset_jobs: dict[str, Any] = {}
+        for job in conn.execute("SELECT * FROM ingestion_jobs ORDER BY created_at DESC LIMIT 100").fetchall():
             status = {"ready": "Completed", "running": "Active", "queued": "Pending"}.get(job["status"], "Blocked")
             source_id = str(job["source_id"])
             if source_id.startswith("asset-"):
-                # Pinned-asset verification is recorded once per region; show each asset once.
-                if source_id in seen_assets:
-                    continue
-                seen_assets.add(source_id)
-                item, task = source_id[len("asset-"):], "SHA-256 asset verification"
-            else:
-                item = f"Open-Meteo · {REGION_NAMES.get(job['region_id'], job['region_id']) if job['region_id'] else 'all regions'}"
-                task = "Weather ingestion"
-            rows.append({"item": item, "task": task, "status": status,
+                # Pinned assets are verified once per region at start-up; summarise the batch in one row.
+                asset_jobs.setdefault(source_id, (status, job))
+                continue
+            rows.append({"item": REGION_NAMES.get(job['region_id'], job['region_id']).replace("Western Uttar Pradesh", "W. Uttar Pradesh") if job['region_id'] else "All regions",
+                         "task": "Weather data", "status": status,
                          "date": _parse_date(job["completed_at"] or job["created_at"]), "source": "ingestion_jobs", "id": job["id"]})
+        if asset_jobs:
+            statuses = {status for status, _ in asset_jobs.values()}
+            latest_job = max((job for _, job in asset_jobs.values()), key=lambda job: str(job["completed_at"] or job["created_at"]))
+            rows.append({"item": f"Assets ({len(asset_jobs)})", "task": "SHA-256",
+                         "status": "Completed" if statuses == {"Completed"} else "Blocked",
+                         "date": _parse_date(latest_job["completed_at"] or latest_job["created_at"]),
+                         "source": "ingestion_jobs", "id": "pinned-assets",
+                         "detail": ", ".join(sorted(source_id[len("asset-"):] for source_id in asset_jobs))})
         for job in conn.execute("SELECT * FROM evaluation_jobs ORDER BY created_at DESC LIMIT 20").fetchall():
             status = {"completed": "Completed", "running": "Active", "queued": "Pending", "pending": "Pending"}.get(job["status"], "Blocked")
-            rows.append({"item": f"Evaluation job {job['id'][:8]}", "task": "Six-class readiness check", "status": status,
+            rows.append({"item": f"Job {job['id'][:8]}", "task": "Readiness", "status": status,
                          "date": _parse_date(job["created_at"]), "source": "evaluation_jobs", "id": job["id"]})
         for run in conn.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT 20").fetchall():
             if str(run["id"]).startswith(SEEDED_EXAMPLE_RUN_PREFIX):
                 continue  # seeded example setup, not a user action
-            rows.append({"item": f"{run['crop']} · {REGION_NAMES.get(run['region_id'], run['region_id'])}", "task": "Six-class setup (no inference)",
+            rows.append({"item": REGION_NAMES.get(run['region_id'], run['region_id']).replace("Western Uttar Pradesh", "W. Uttar Pradesh"),
+                         "task": f"{run['crop']} setup",
                          "status": "Blocked", "date": _parse_date(run["created_at"]), "source": "runs", "id": run["id"]})
     rows = [row for row in rows if row["date"]]
     rows.sort(key=lambda row: row["date"], reverse=True)
@@ -184,7 +200,8 @@ def get_dashboard_overview(region_id: str = Query(default="punjab")) -> dict[str
     if latest is not None and previous is not None and previous.get("run_id") == latest.get("run_id"):
         previous = None
     top_runs = sorted(
-        ({"label": row["model_name"], "value": row["metrics"]["macro_f1_present"]["mean"],
+        ({"label": row["model_name"], "short_label": _short_label(row),
+          "value": row["metrics"]["macro_f1_present"]["mean"],
           "ci_lower": row["metrics"]["macro_f1_present"]["ci_lower"], "ci_upper": row["metrics"]["macro_f1_present"]["ci_upper"],
           "run_id": row["run_id"], "sample_pixels": row["sample_pixel_count"]}
          for row in comparison.get("rows", []) if row["status"] == "MEASURED" and row.get("metrics")),

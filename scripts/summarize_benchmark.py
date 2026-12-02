@@ -51,7 +51,7 @@ def main() -> None:
         if row["status"] == "BLOCKED":
             print(f"- {row['model_name']} blocked: {row['blocked_reason']}")
     for row in result["reference_rows"]:
-        print(f"- Reference (different sample): {row['model_name']} run `{row['run_id']}`, "
+        print(f"- Separate reference row (different sample, not part of the comparison): {row['model_name']} run `{row['run_id']}`, "
               f"{row['sample_pixel_count']} pixels: accuracy {cell(row['metrics']['overall_accuracy'])}")
 
 

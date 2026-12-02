@@ -32,7 +32,7 @@ Cells: mean ± sample SD over 5 grouped field-ID folds [field-ID cluster bootstr
 
 **SatMAE and CROMA:** blocked. No adapter was implemented in the timebox, and CROMA's radar branch has no Sentinel-1 input in AgriFieldNet.
 
-**Superseded pass:** run `db3483c5-7be2-46de-91e1-e47657e20f08` used `max_iter=300`, and the Prithvi head did not converge in any fold. It is archived under `phase4-frozen-probe\archive-maxiter300-db3483c5\` and is not served by the API.
+**Superseded preliminary run:** run `db3483c5-7be2-46de-91e1-e47657e20f08` used `max_iter=300`, and the Prithvi head did not converge in any fold. It is archived under `phase4-frozen-probe\archive-maxiter300-db3483c5\` and is not served by the API.
 
 ## Completed scaled all-tile grouped cross-validation
 

@@ -2,17 +2,28 @@
 
 **Start:** `powershell -ExecutionPolicy Bypass -File .\run_demo.ps1` from the repository root. It starts FastAPI (port 8000) and the Next.js production server (port 3000), then opens `http://127.0.0.1:3000`. Measured results need the asset folder (default `D:\AgriFM-assets`, change it with `-AssetRoot`). Without that folder the app still runs and says the assets weren't found.
 
-**Rule for every number you quote:** it comes from a report JSON under `D:\AgriFM-assets\evaluations\`. The UI reads it through `/api/evaluations/comparison` and `/api/evaluations/baseline/status`. Don't round numbers by hand. Read them off the screen or from `python scripts/summarize_benchmark.py`.
+**Rule for every number you quote:** it comes from a report JSON under `D:\AgriFM-assets\evaluations\`. Without the drive, the app uses the trimmed committed copies in `reports/evaluation/snapshots/`. The UI reads it through `/api/dashboard/overview`, `/api/evaluations/comparison` and `/api/evaluations/baseline/status`. Don't round numbers by hand. Read them off the screen or from `python scripts/summarize_benchmark.py`.
+
+**Two result sets, never mixed:**
+- **The comparison table** uses the shared **70,881-pixel** sample. Present-class macro F1: Prithvi 0.271, Spectral RF 0.266, ResNet-50 0.256, spectral linear head 0.180.
+- **The 171,738-pixel all-tile Spectral RF** (run `78b3b2c8…`) is a **separate reference row** on a different sample. It is never ranked against the 70,881-pixel rows.
 
 ## 0:00–1:00 · Overview: frame the project honestly
 
-- Click **Overview**. Point at the amber status banner: *"The six-class, five-region study has not been evaluated on ground-truth data."*
-- Point at **Latest measured result**. Read the scope tag aloud: *"13-class AgriFieldNet baseline, not the six-class study."*
-- Quote it: spectral Random Forest, grouped field-ID 5-fold CV, run `78b3b2c8-16bb-462a-83f5-19992881fb09`, 171,738 pixels from 5,551 fields:
-  - overall accuracy **0.567 ± 0.011** (95% CI 0.555–0.579)
-  - present-class macro F1 **0.276 ± 0.019**
-  - mIoU **0.189 ± 0.010**
-  - Source: `D:\AgriFM-assets\evaluations\phase3-cv-scaled\agrifieldnet_spectral_rf_report.json`. The report path is printed under the card.
+- Click **Overview** (bar-chart icon, top of the left rail). Read the one-line scope note at the top aloud: *"AgriFieldNet 13-class baseline, not the six-class study."*
+- **KPI row:** the separate **171,738-pixel reference** Spectral RF run `78b3b2c8-16bb-462a-83f5-19992881fb09` (5,551 fields).
+  - Best Overall Accuracy **56.7%** (0.567 ± 0.011; 95% CI 0.555–0.579).
+  - Present-class Macro-F1 **0.276** (± 0.019).
+  - Labelled Fields **5,551**.
+  - mIoU gauge **0.189** (± 0.010).
+  - Sparklines are the five per-fold values.
+  - The green deltas compare with the 70,881-pixel RF run `d998d050…` (hover a pill to see this).
+  - Source: `phase3-cv-scaled\agrifieldnet_spectral_rf_report.json`.
+- **Top Evaluation Runs:** the **70,881-pixel comparison table** values, Prithvi 0.271, Spectral RF 0.266 and ResNet-50 0.256. These match the Comparison page exactly.
+- **Crop Class Share:** labelled-pixel share in the reference run: Wheat 40%, Mustard 24%, No crop / fallow 20%, Other 16%.
+- **Temperature/Rainfall Trend:** real Open-Meteo daily values for the selected region, last 30 vs previous 30 days. Hover for dated readings, and change the region or click a map dot.
+- **Recent Activity Feed:** real rows from benchmark reports, ingestion jobs, evaluation jobs and saved setups.
+- **Header ring:** the share of planned six-class prerequisites that are present.
 - Say: *"Accuracy is high relative to macro F1 because AgriFieldNet is dominated by Wheat, Mustard and fallow land. Macro F1 shows the minority classes are hard."*
 
 ## 1:00–3:30 · Compare models: the measured comparison
@@ -73,7 +84,7 @@ Cells: mean ± sample SD over 5 grouped field-ID folds [field-ID cluster bootstr
 - Prithvi-EO-2.0-300M (frozen) + linear head: 2086.13 ms per 256×256 tile (CPU, batch 1)
 - SatMAE ViT-Base blocked: Not run: no SatMAE group-channel ViT adapter was implemented within the evaluation-night timebox. The checkpoint is pinned and present, but its fMoW-Sentinel band grouping and normalisation have not been reconciled with AgriFieldNet uint8 bands.
 - CROMA base blocked: Not run: no CROMA adapter was implemented within the timebox, and AgriFieldNet provides no Sentinel-1 SAR for CROMA's paired radar/optical encoder (the optical-only branch was not attempted).
-- Reference (different sample): Spectral bands (10) + Random Forest run `78b3b2c8-16bb-462a-83f5-19992881fb09`, 171738 pixels: accuracy 0.567 ± 0.011 [0.555, 0.579]
+- Separate reference row (171,738-pixel sample, not part of the 70,881-pixel comparison): Spectral bands (10) + Random Forest run `78b3b2c8-16bb-462a-83f5-19992881fb09`: accuracy 0.567 ± 0.011 [0.555, 0.579]
 
 Output of `python scripts/summarize_benchmark.py`. Every value is read verbatim from the report JSONs in `D:\AgriFM-assets\evaluations\phase4-frozen-probe\` (probe run `b80445c0-14cb-4b6d-ab64-9f63fae8989d`) and `D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\` (RF run `d998d050-20f4-4a42-8c8b-48b7890b3b82`).
 
@@ -84,7 +95,7 @@ Output of `python scripts/summarize_benchmark.py`. Every value is read verbatim 
 - The frozen ImageNet ResNet-50 is below the spectral RF on accuracy (0.520 vs 0.562), and its macro-F1 interval overlaps.
 - Prithvi costs about 10× ResNet-50's CPU time per tile (2,086 ms vs 195 ms).
 
-**Convergence:** all linear heads converged with `max_iter=1000` (Prithvi needed 510–573 iterations). An earlier pass with `max_iter=300` (run `db3483c5…`) left the Prithvi head unconverged. It is archived in `phase4-frozen-probe\archive-maxiter300-db3483c5\`, the API does not show it, and its Prithvi macro F1 was 0.269 versus 0.271 here.
+**Convergence:** all linear heads converged with `max_iter=1000` (Prithvi needed 510–573 iterations). The superseded preliminary run (`db3483c5…`, `max_iter=300`) left the Prithvi head unconverged. It is archived in `phase4-frozen-probe\archive-maxiter300-db3483c5\`, the API does not show it, and none of its numbers are quoted.
 
 
 ## Q&A cheat sheet

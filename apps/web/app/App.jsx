@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, ChevronRight,
-  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, Languages, Layers3,
-  MapPin, Megaphone, Menu, Satellite, Settings, Settings2, ShieldCheck,
-  Sprout, Target, ThermometerSun, X
+  CircleHelp, Clock3, CloudSun, Database, Download, Droplets, FlaskConical, History, Languages, Layers3, LineChart,
+  MapPin, Megaphone, Menu, Satellite, Search, Settings, Settings2, ShieldCheck,
+  Sprout, Target, ThermometerSun, TrendingUp, UserRound, X
 } from "lucide-react";
+import OverviewDashboard from "./OverviewDashboard";
 
 const API = "/api";
 const NOT_EVALUATED = "Not yet evaluated — Phase-II";
@@ -47,6 +48,16 @@ function App() {
   const [activeJob, setActiveJob] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [benchmark, setBenchmark] = useState({ loading: true, data: null, error: "" });
+  const [overview, setOverview] = useState({ data: null, error: "" });
+  const [search, setSearch] = useState("");
+
+  const loadOverview = async () => {
+    try {
+      setOverview({ data: await request("/dashboard/overview"), error: "" });
+    } catch (e) {
+      setOverview({ data: null, error: e.message });
+    }
+  };
 
   const loadBenchmark = async () => {
     setBenchmark((current) => ({ ...current, loading: true, error: "" }));
@@ -104,7 +115,7 @@ function App() {
     finally { setBusy(false); }
   };
 
-  useEffect(() => { load(); loadBenchmark(); }, []);
+  useEffect(() => { load(); loadBenchmark(); loadOverview(); }, []);
 
   useEffect(() => {
     const closeOnEscape = (event) => {
@@ -174,15 +185,24 @@ function App() {
   };
 
   const nav = [
-    { name: "Overview", icon: BarChart3 },
-    { name: "Compare models", icon: FlaskConical },
-    { name: "Farmer guide", icon: Sprout },
-    { name: "Model library", icon: Layers3 },
-    { name: "Datasets", icon: Database },
-    { name: "Methodology", icon: BookOpen },
-    { name: "Evaluation history", icon: Clock3 },
-    { name: "Project team", icon: CircleHelp },
+    { name: "Overview", icon: BarChart3, keywords: "dashboard kpi accuracy weather map" },
+    { name: "Compare models", icon: LineChart, keywords: "comparison reports benchmark prithvi resnet probe" },
+    { name: "Farmer guide", icon: Sprout, keywords: "weather forecast advisory crop recommendation" },
+    { name: "Model library", icon: TrendingUp, keywords: "models prithvi satmae croma resnet" },
+    { name: "Datasets", icon: Database, keywords: "agrifieldnet data aoi split" },
+    { name: "Methodology", icon: BookOpen, keywords: "protocol metrics decisions future work help" },
+    { name: "Evaluation history", icon: History, keywords: "jobs readiness history" },
+    { name: "Project team", icon: UserRound, keywords: "about project team" },
   ];
+  const goTo = (name) => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); };
+  const runSearch = (event) => {
+    event.preventDefault();
+    const query = search.trim().toLowerCase();
+    if (!query) return;
+    const match = nav.find((item) => `${item.name} ${item.keywords}`.toLowerCase().includes(query));
+    if (match) { goTo(match.name); setNotice(""); } else setNotice(`No page matches “${search}”.`);
+  };
+  const ring = overview.data?.readiness;
 
   const pageMeta = {
     Overview: { eyebrow: "PROJECT DASHBOARD", crumb: "Overview" },
@@ -197,17 +217,33 @@ function App() {
   const currentMeta = pageMeta[page] || pageMeta.Overview;
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark"><Sprout size={20} strokeWidth={2.2} /></div>
-          <div><strong>AgriFM Compare</strong></div>
-          <button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button>
+    <div className="app-shell af-shell">
+      <a className="af-skip" href="#main-content">Skip to content</a>
+      <header className="af-topbar">
+        <div className="af-rail-logo" aria-hidden="true"><LogoMark size={30} /></div>
+        <div className="topbar-left">
+          <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation" aria-expanded={mobileNav}><Menu size={20} /></button>
+          <div className="af-brand"><LogoMark size={40} /><span><strong>AGRIFM</strong><small>COMPARE</small></span></div>
+          <nav className="af-tabs" aria-label="Sections">
+            <button className={page === "Overview" && !settingsOpen ? "active" : ""} aria-current={page === "Overview" ? "page" : undefined} onClick={() => { setSettingsOpen(false); goTo("Overview"); }}>Overview</button>
+            <button className={page === "Compare" && !settingsOpen ? "active" : ""} aria-current={page === "Compare" ? "page" : undefined} onClick={() => { setSettingsOpen(false); goTo("Compare models"); }}>Reports</button>
+            <button className={settingsOpen ? "active" : ""} aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
+          </nav>
         </div>
-        <div className="project-card">
-          <div className="workspace-label">RESEARCH WORKSPACE</div>
-          <strong>Indian precision agriculture</strong>
-          <small>Major Project 2026-27</small>
+        <div className="top-actions">
+          <form className="af-search" role="search" data-widget="header-search" onSubmit={runSearch}><Search size={18} aria-hidden="true" /><input aria-label="Search pages" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} /></form>
+          <div className="af-user">
+            <span className="af-avatar" aria-hidden="true">RT<i className={`af-presence ${error ? "af-presence-down" : data ? "" : "af-presence-wait"}`} /></span>
+            <span className="af-user-name">Research Team</span>
+            <span className={`top-status af-visually-hidden ${error ? "status-error" : ""}`}>{data && !error ? "API connected" : error ? "API unavailable" : "Connecting…"}</span>
+            <ReadinessRing ring={ring} />
+          </div>
+        </div>
+      </header>
+      <aside className={`sidebar af-rail ${mobileNav ? "sidebar-open" : ""}`} data-widget="icon-rail" aria-label="Main navigation">
+        <div className="brand af-drawer-brand">
+          <LogoMark size={26} /><strong>AgriFM Compare</strong>
+          <button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button>
         </div>
         <nav className="nav-list" aria-label="Main navigation">
           {nav.map(({ name, icon: Icon }) => {
@@ -215,32 +251,19 @@ function App() {
             return <button
               key={name}
               className={`nav-item ${active ? "active" : ""}`}
-              aria-label={name === "Compare models" ? "Compare models navigation" : undefined}
-              onClick={() => { setPage(name === "Compare models" ? "Compare" : name); setMobileNav(false); }}
+              aria-label={name === "Compare models" ? "Compare models navigation" : name}
+              aria-current={active ? "page" : undefined}
+              title={name}
+              onClick={() => goTo(name)}
             >
-              <Icon size={18} strokeWidth={1.9} /><span>{name}</span>
+              <Icon size={20} strokeWidth={1.9} aria-hidden="true" /><span className="af-nav-label">{name}</span>
             </button>;
           })}
         </nav>
-        <div className="sidebar-bottom" />
+        <div className="sidebar-bottom"><button className="af-rail-settings" aria-label="Workspace settings" title="Workspace settings" onClick={() => setSettingsOpen((open) => !open)}><Settings size={20} strokeWidth={1.9} /></button></div>
       </aside>
 
-      <main className="main-panel">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation" aria-expanded={mobileNav}><Menu size={20} /></button>
-            <div className="topbar-crumbs">
-              <span className="topbar-eyebrow">{currentMeta.eyebrow}</span>
-              <div className="breadcrumbs"><span>Research</span><span className="crumb-slash">/</span><strong>{currentMeta.crumb}</strong></div>
-            </div>
-          </div>
-          <div className="top-actions">
-            <span className={`top-status ${error ? "status-error" : ""}`}><span className="status-dot" />{data && !error ? "API connected" : error ? "API unavailable" : "Connecting…"}</span>
-            <button className="icon-button help-button" aria-label="Help" title="Methodology & help" onClick={() => setPage("Methodology")}><CircleHelp size={17} /></button>
-            <button className="icon-button settings-button" aria-label="Settings" title="Workspace settings" onClick={() => setSettingsOpen((open) => !open)}><Settings size={17} /></button>
-          </div>
-        </header>
-
+      <main className="main-panel" id="main-content">
         <div className="content">
           {settingsOpen && (
             <section className="panel settings-drawer" aria-label="Workspace settings">
@@ -258,7 +281,8 @@ function App() {
           {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={load}>Retry</button></div>}
           {loading && !data && <div className="loading-state" aria-live="polite">Loading research workspace data…</div>}
           {notice && <div className="notice-banner"><Check size={16} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")}><X size={15} /></button></div>}
-          {["Overview", "Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>The six-class, five-region study has not been evaluated on ground-truth data. Measured AgriFieldNet 13-class benchmark results are shown separately, with their scope.</span></div>}
+          {["Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>The six-class, five-region study has not been evaluated on ground-truth data. Measured AgriFieldNet 13-class benchmark results are shown separately, with their scope.</span></div>}
+          {page === "Overview" && <OverviewDashboard overview={overview.data} error={overview.error} onRetry={loadOverview} />}
           {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} baselineStatus={baselineStatus} onBenchmark={() => setPage("Compare")} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
           {page === "Compare" && <Compare models={models} regions={regions} datasets={datasets} selectedModels={selectedModels} toggleModel={toggleModel} region={region} setRegion={setRegion} crop={crop} setCrop={setCrop} season={season} setSeason={setSeason} dataset={dataset} setDataset={setDataset} onRun={runComparison} busy={busy} run={activeRun} runs={runs} onRunSelect={selectRun} job={activeJob} benchmark={benchmark} onRetryBenchmark={loadBenchmark} onCreateJob={createEvaluationJob} onCancelJob={(job) => updateEvaluationJob(job, "cancel")} onExecuteJob={(job) => updateEvaluationJob(job, "execute")} />}
           {page === "Farmer guide" && <FarmerGuide regions={regions} crops={data?.crops || ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize"]} />}
@@ -273,6 +297,24 @@ function App() {
       </main>
     </div>
   );
+}
+
+function LogoMark({ size = 32 }) {
+  return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="af-logo">
+    <defs><linearGradient id={`af-logo-${size}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stopColor="#3f8fd6" /><stop offset="55%" stopColor="#4a7fc1" /><stop offset="100%" stopColor="#f5a83b" /></linearGradient></defs>
+    <path d="M20 3 L36 36 H28.5 L20 17.5 L11.5 36 H4 Z" fill={`url(#af-logo-${size})`} />
+    <path d="M14.5 29 C19 24.5 24 23.5 30 24.5 C25 26 20.5 28 17.5 32 Z" fill="#3aa66b" />
+  </svg>;
+}
+
+function ReadinessRing({ ring }) {
+  const percent = Number.isFinite(ring?.percent) ? ring.percent : null;
+  const radius = 17, circumference = 2 * Math.PI * radius;
+  return <span className="af-ring" data-widget="header-ring" role="img" aria-label={percent == null ? "Readiness loading" : `${percent}% of planned six-class prerequisites present (${ring.present} of ${ring.total})`} title={ring?.basis}>
+    <svg viewBox="0 0 42 42" width="42" height="42"><circle cx="21" cy="21" r={radius} className="af-ring-track" />
+      {percent != null && <circle cx="21" cy="21" r={radius} className="af-ring-value" strokeDasharray={`${(percent / 100) * circumference} ${circumference}`} transform="rotate(-90 21 21)" />}</svg>
+    <b>{percent == null ? "…" : `${percent}%`}</b>
+  </span>;
 }
 
 function PageHeading({ eyebrow, title, subtitle, action }) {
@@ -292,82 +334,7 @@ function Overview({ data, runs, readiness, baselineStatus, onCompare, onRunSelec
     ? `${latest.crop}, ${latest.region_name || regionLabel(latest.region_id)} – ${latest.season}`
     : "No saved runs yet";
   return <>
-    <section className="hero-block">
-      <h1>Region-controlled study setup</h1>
-      <p className="hero-lead">A controlled setup. A clearer research path.</p>
-      <p className="hero-body">
-        Prepare a consistent evaluation context across India&apos;s diverse agricultural regions.
-        Set the same crop, season, and region for each model result for a fair comparison.
-      </p>
-    </section>
-
-    <div className="metric-grid">
-      <div className="metric-card metric-card--emerald">
-        <div className="metric-value">{data?.model_count ?? "—"}</div>
-        <div className="metric-title">Models in study</div>
-        <div className="metric-sub">3 foundation • 1 fine-tune</div>
-      </div>
-      <div className="metric-card">
-        <div className="metric-value">{data?.real_evaluation_count ?? "—"}</div>
-        <div className="metric-title">Real evaluations</div>
-        <div className="metric-sub">Verified, non-demo evaluations</div>
-      </div>
-      <div className="metric-card">
-        <div className="metric-value">{data?.demo_run_count ?? "—"}</div>
-        <div className="metric-title">Demo/sample runs</div>
-        <div className="metric-sub">Each saved setup is marked demo</div>
-      </div>
-      <div className="metric-card">
-        <div className="metric-value">{data?.region_count ?? "—"}</div>
-        <div className="metric-title">Regions covered</div>
-        <div className="metric-sub">Across {data?.region_count ?? 5} states</div>
-      </div>
-      <div className="metric-card metric-card--sapphire">
-        <div className="metric-kicker">Latest comparison</div>
-        <div className="metric-context">{latestTitle}</div>
-        <button className="metric-link" onClick={onCompare}>Compare models <ArrowRight size={14} /></button>
-      </div>
-    </div>
-
-    <div className="overview-split">
-      <section className="panel snapshot-card">
-        <div className="snapshot-head">
-          <div>
-            <h2>Study snapshot</h2>
-            <span className="snapshot-label">Current best performer</span>
-          </div>
-          <span className="soft-icon"><Sprout size={18} /></span>
-        </div>
-        <div className="snapshot-badge-row">
-          <span className="snapshot-status">{top ? `${top.model_name} · ${top.f1}%` : NOT_EVALUATED}</span>
-        </div>
-        <div className="snapshot-meta">
-          <span><MapPin size={13} /> Indian crop systems</span>
-          <span><Satellite size={13} /> Sentinel-2 · 10 m</span>
-          <span><ShieldCheck size={13} /> Region-controlled</span>
-        </div>
-      </section>
-
-      <div className="cta-stack">
-        <button className="cta-button cta-secondary" onClick={onCompare}>New comparison <ArrowRight size={16} /></button>
-        <button className="cta-button cta-primary" onClick={onCompare}>Set up a run <ArrowRight size={16} /></button>
-      </div>
-    </div>
-
-    <section className="panel performance-panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Latest comparison</h2>
-          <p>{latest ? `${latest.crop} · ${latest.region_name || regionLabel(latest.region_id)} · ${latest.season}` : "Save a comparison setup to see it here"}</p>
-        </div>
-        <button className="text-button" onClick={onCompare}>Set up a comparison <ArrowRight size={14} /></button>
-      </div>
-      {chartModels.length ? <PerformanceChart results={chartModels} /> : <div className="empty-chart"><BarChart3 size={28} /><strong>{NOT_EVALUATED}</strong><span>No measured scores to chart. Evaluation remains blocked until verified ground-truth labels and imagery exist.</span></div>}
-      {chartModels.length > 0 && <div className="chart-legend">{chartModels.map((r) => <span key={r.model_id}><i style={{ background: r.color }} />{r.model_name}</span>)}</div>}
-      <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
-    </section>
-
-    <LatestMeasuredResult baselineStatus={baselineStatus} onBenchmark={onBenchmark} />
+    <div className="section-divider"><span>Research status (below the fold)</span></div>
     <BaselineStatusPanel baselineStatus={baselineStatus} />
     <ReadinessTable readiness={readiness} />
     <section className="panel runs-panel">
@@ -555,7 +522,7 @@ function MeasuredComparison({ benchmark, onRetry }) {
         </tr>)}
       </tbody></table></div>
     </>}
-    {referenceRows.length > 0 && <details className="reference-runs"><summary>Other completed Random Forest runs (different pixel samples — not directly comparable)</summary><ul>{referenceRows.map((row) => <li key={row.run_id}>{row.model_name} · run {row.run_id} · {row.sample_pixel_count?.toLocaleString("en-IN")} pixels · accuracy {fixed3(row.metrics?.overall_accuracy?.mean)} · present-class macro F1 {fixed3(row.metrics?.macro_f1_present?.mean)} · mIoU {fixed3(row.metrics?.mIoU?.mean)} · provenance {row.provenance_status}</li>)}</ul></details>}
+    {referenceRows.length > 0 && <details className="reference-runs"><summary>Separate reference row — all-tile Spectral Random Forest on a different (171,738-pixel) sample; not part of the 70,881-pixel comparison above</summary><ul>{referenceRows.map((row) => <li key={row.run_id}>{row.model_name} · run {row.run_id} · {row.sample_pixel_count?.toLocaleString("en-US")} pixels · accuracy {fixed3(row.metrics?.overall_accuracy?.mean)} · present-class macro F1 {fixed3(row.metrics?.macro_f1_present?.mean)} · mIoU {fixed3(row.metrics?.mIoU?.mean)} · provenance {row.provenance_status}</li>)}</ul></details>}
   </section>;
 }
 

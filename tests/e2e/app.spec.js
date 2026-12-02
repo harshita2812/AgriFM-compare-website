@@ -3,17 +3,13 @@ import { readFile } from "node:fs/promises";
 
 test("all primary sections, help, About disclaimer, and no-upload/no-PII boundary", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
-  await expect(page.locator(".project-card .muted, .student-card .muted")).toHaveCount(0);
+  // The Overview shows only measured/real data, so the six-class "not evaluated" banner is not shown there.
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
+  await expect(page.locator(".af-scope")).toContainText("AgriFieldNet 13-class baseline, not the six-class study");
   await expect(page.getByRole("heading", { name: "Evaluation readiness" })).toBeVisible();
   await expect(page.locator(".baseline-status-panel")).toContainText("smoke test");
   await expect(page.locator(".baseline-status-panel")).toContainText("cross-validated baseline");
   await expect(page.locator(".baseline-status-panel")).toContainText("Blocked");
-  await expect(page.getByText("Real evaluations", { exact: true })).toBeVisible();
-  await expect(page.getByText("Demo/sample runs", { exact: true })).toBeVisible();
-  const dashboard = await (await page.request.get("http://127.0.0.1:8000/api/dashboard")).json();
-  await expect(page.locator(".metric-card").filter({ hasText: "Real evaluations" }).locator(".metric-value")).toHaveText(String(dashboard.real_evaluation_count));
-  await expect(page.locator(".metric-card").filter({ hasText: "Demo/sample runs" }).locator(".metric-value")).toHaveText(String(dashboard.demo_run_count));
   await expect(page.locator(".readiness-table tbody tr")).toHaveCount(4);
 
   const nav = page.locator(".nav-item");
@@ -46,7 +42,7 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.locator(".credit-people")).not.toContainText("PROJECT GUIDE");
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("button", { name: "Methodology" }).click();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Methodology & evaluation" })).toBeVisible();
   await nav.nth(1).click();
@@ -57,8 +53,8 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await page.getByRole("button", { name: "Compare models", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Compare foundation models" })).toBeVisible();
   await nav.nth(0).click();
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
-  await expect(page.getByRole("heading", { name: "Region-controlled study setup" })).toBeVisible();
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
+  await expect(page.locator('[data-widget="kpi-accuracy"]')).toBeVisible();
 });
 
 test("farmer guide loads planning guidance and Hindi copy", async ({ page }) => {
@@ -115,7 +111,7 @@ test("crop recommendation validates ranges and discloses CV baselines and low co
 
 test("overview entry points reach the comparison workspace", async ({ page }) => {
   await page.goto("/");
-  for (const name of ["New comparison", "Set up a run", "Compare models", "Set up a comparison", "View all"]) {
+  for (const name of ["Reports", "View all"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(page.getByRole("heading", { name: "Compare foundation models" })).toBeVisible();
     await page.locator(".nav-item").nth(0).click();
@@ -310,14 +306,14 @@ test("responsive navigation fits target widths, has visible focus, scrolls verti
     }
     for (const item of ["Overview", "Compare models", "Farmer guide", "Model library", "Datasets", "Methodology", "Evaluation history", "Project team"]) await expect(sidebar).toContainText(item);
     expect(await sidebar.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await sidebar.evaluate((el) => el.clientWidth));
-    const workspaceTitle = page.locator(".project-card strong");
+    const workspaceTitle = page.locator(".af-brand strong");
     expect(await workspaceTitle.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await workspaceTitle.evaluate((el) => el.clientWidth));
     expect(await page.locator("body").evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await page.locator("body").evaluate((el) => el.clientWidth));
     const contrastFailures = await page.evaluate(() => {
       const parse = (value) => value.match(/[\d.]+/g).map(Number);
       const luminance = (rgb) => rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
       const ratio = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-      const selectors = [".nav-item", ".workspace-label", ".project-card strong", ".top-status", ".demo-banner", ".page-heading h1", ".page-heading p", ".metric-title", ".metric-sub", ".panel-heading h2", ".panel-heading p"];
+      const selectors = [".nav-item", ".af-tabs button", ".af-brand strong", ".af-user-name", ".af-scope", ".af-card h2", ".af-kpi-value", ".af-kpi-delta", ".af-pill", ".af-legend", ".af-donut-legend li", ".af-bar-label", ".af-bar-value", ".af-caption", ".af-table th", ".af-table td", ".af-status", ".demo-banner", ".page-heading h1", ".page-heading p", ".panel-heading h2", ".panel-heading p"];
       const background = (el) => {
         const chain = []; for (let node = el; node; node = node.parentElement) chain.unshift(node);
         let result = parse(getComputedStyle(document.documentElement).backgroundColor).slice(0, 3);
@@ -350,9 +346,9 @@ test("retry recovers after a transient dashboard API failure", async ({ page }) 
   await page.goto("/");
   await expect(page.locator(".top-status")).toContainText("API unavailable");
   await page.unroute("**/api/dashboard");
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Retry" }).first().click();
   await expect(page.locator(".error-banner")).toHaveCount(0);
-  await expect(page.getByText("API connected")).toBeVisible();
+  await expect(page.locator(".top-status")).toContainText("API connected");
 });
 
 test("Datasets page registers only the complete local AgriFieldNet import", async ({ page }) => {
@@ -390,19 +386,68 @@ test("measured AgriFieldNet comparison shows report values, CIs, scope banner an
   await expect(panel.locator("svg.ci-chart")).toHaveAttribute("aria-label", /mIoU/);
 });
 
-test("overview headline is read from the cross-validated report with its scope label", async ({ page }) => {
-  const status = await (await page.request.get("http://127.0.0.1:8000/api/evaluations/baseline/status")).json();
-  const item = status.items.find((entry) => entry.status === "CROSS_VALIDATED_BASELINE" && entry.metrics);
+const API_ORIGIN = "http://127.0.0.1:8000";
+const WIDGETS = ["header-search", "header-ring", "icon-rail", "kpi-accuracy", "kpi-macro_f1", "kpi-fields", "kpi-miou",
+  "weather-trend", "crop-share", "top-runs", "activity-feed", "geo-reach"];
+const fmtValue = (value, display) => display === "percent" ? `${(value * 100).toFixed(1)}%`
+  : display === "integer" ? value.toLocaleString("en-US") : value.toFixed(3);
+
+test("dashboard renders all 12 widgets", async ({ page }) => {
   await page.goto("/");
-  const headline = page.locator(".measured-headline");
-  await expect(headline).toContainText("13-class AgriFieldNet baseline, not the six-class study");
-  if (!item) {
-    await expect(headline).toContainText("No measured benchmark report found");
-    return;
+  for (const widget of WIDGETS) await expect(page.locator(`[data-widget="${widget}"]`), widget).toBeVisible();
+  await expect(page.locator("[data-widget]")).toHaveCount(WIDGETS.length);
+});
+
+test("dashboard values equal the overview API response", async ({ page }) => {
+  const overview = await (await page.request.get(`${API_ORIGIN}/api/dashboard/overview`)).json();
+  await page.goto("/");
+  expect(overview.kpis).toHaveLength(4);
+  for (const kpi of overview.kpis) {
+    await expect(page.getByTestId(`kpi-${kpi.id}`)).toHaveText(fmtValue(kpi.value, kpi.display));
   }
-  await expect(headline).toContainText(item.metrics.overall_accuracy.mean.toFixed(3));
-  await expect(headline).toContainText(item.metrics.mIoU.mean.toFixed(3));
-  await expect(headline).toContainText(item.run_id);
+  await expect(page.locator('[data-widget="header-ring"]')).toContainText(`${overview.readiness.percent}%`);
+  const legend = page.locator(".af-donut-legend li");
+  await expect(legend).toHaveCount(overview.crop_share.segments.length);
+  for (const [index, segment] of overview.crop_share.segments.entries()) {
+    await expect(legend.nth(index)).toContainText(`${segment.label} ${segment.percent}%`);
+  }
+  await expect(page.getByTestId("top-run-value")).toHaveText(overview.top_runs.items.map((item) => item.value.toFixed(3)));
+  const rows = page.locator(".af-table tbody tr");
+  await expect(rows).toHaveCount(overview.activity.length);
+  for (const [index, row] of overview.activity.entries()) {
+    await expect(rows.nth(index).locator("td").nth(0)).toHaveText(row.item);
+    await expect(rows.nth(index).locator(".af-status")).toHaveText(row.status);
+  }
+  await expect(page.locator(".af-city")).toHaveCount(overview.regions.length);
+});
+
+test("weather trend tooltip follows the hover position and shows a real dated reading", async ({ page }) => {
+  await page.goto("/");
+  const tooltip = page.getByTestId("trend-tooltip");
+  await expect(tooltip).toBeVisible({ timeout: 30000 });
+  const trend = await (await page.request.get(`${API_ORIGIN}/api/dashboard/weather-trend?region_id=punjab&metric=temperature`)).json();
+  expect(trend.status).toBe("AVAILABLE");
+  const chart = page.locator('[data-widget="weather-trend"] svg');
+  const box = await chart.boundingBox();
+  // Day 1 sits at the left edge of the plot area (x = 46 of a 760-unit viewBox).
+  await page.mouse.move(box.x + box.width * (48 / 760), box.y + box.height / 2);
+  const first = trend.current[0];
+  const label = new Date(first.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  await expect(tooltip).toContainText(`${label}: ${first.value.toFixed(1)} ${trend.unit}`);
+  await page.getByRole("button", { name: "Rain", exact: true }).click();
+  await expect(tooltip).toContainText("mm");
+});
+
+test("dashboard has no console errors and saves the 1376x768 parity screenshot", async ({ page }) => {
+  const errors = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1376, height: 768 });
+  await page.goto("/");
+  await expect(page.getByTestId("trend-tooltip")).toBeVisible({ timeout: 30000 });
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: "docs/design/result-1376x768.png" });
+  expect(errors).toEqual([]);
 });
 
 test("methodology lists the eight owner decisions as future work", async ({ page }) => {
@@ -420,7 +465,7 @@ test("every page renders without console errors and without horizontal overflow 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 400, height: 860 });
   await page.goto("/");
-  await expect(page.getByText("API connected")).toBeVisible();
+  await expect(page.locator(".top-status")).toContainText("API connected");
   for (let index = 0; index < 8; index += 1) {
     await page.getByRole("button", { name: "Open navigation" }).click();
     await page.locator(".nav-item").nth(index).click();

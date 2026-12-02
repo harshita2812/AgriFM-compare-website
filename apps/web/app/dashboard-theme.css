@@ -1256,3 +1256,16 @@ body, .af-shell, .af-shell .main-panel { background: var(--af-bg); color: var(--
 .af-table th:nth-child(2), .af-table td:nth-child(2) { width: 25%; }
 .af-table th:nth-child(3), .af-table td:nth-child(3) { width: 23%; }
 .af-table th:nth-child(4), .af-table td:nth-child(4) { width: 23%; }
+/* Step 3: ring tooltip, six-class card */
+.af-ring { cursor: help; }
+.af-ring-tip { position: absolute; top: calc(100% + 10px); right: 0; width: 320px; padding: 10px 12px; background: #1f2937; color: #f9fafb; font-size: 12.5px; line-height: 1.45; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 50; pointer-events: none; text-align: left; }
+.af-ring:hover .af-ring-tip, .af-ring:focus-visible .af-ring-tip { opacity: 1; visibility: visible; }
+.six-class-status { white-space: normal !important; }
+.six-class-blocked { display: inline; font-size: 12.5px; color: #4b5563; line-height: 1.45; }
+.six-class-blocked .readiness-status { margin-right: 6px; }
+.measured-pointer { white-space: normal; }
+.job-cancel-note { display: block; margin-top: 4px; color: #374151; font-weight: 500; }
+.af-pill { color: #1b6b40; }
+.af-scope { color: #4b5563; }
+.af-scope strong { color: #7a4f00; }
+.unmeasured-chart.measured-pointer { color: #7a4f00; }

@@ -74,4 +74,22 @@ Once all eight are recorded in a study manifest (AOI geometry hashes, class sche
 
 Until then the command exits with code 2 and lists the blockers. It is a fail-closed preflight only: the six-class training and evaluation runner that would follow it is future work and has not been written. No six-class metric has been produced or estimated.
 
+## The 11 readiness blockers shown in the UI (Wheat · Punjab, all four models)
+
+The Compare page's "Check readiness & create evaluation job" button records these blockers verbatim. They are produced by `build_readiness` in `apps/api/asset_inventory.py` (regenerated 2026-12-03). Each one is a concrete prerequisite behind the eight owner decisions above:
+
+1. No imagery was downloaded; Sentinel catalog licensing and the Western-UP study AOI remain unresolved.
+2. CropHarvest file is checksum-verified, but it does not provide verified ground-truth labels for this five-crop study: its labels are generalized/binary and exact AOI overlap is unconfirmed. Register task-matched field labels and verify their coordinates against the selected AOI.
+3. No approved task or geographic train/test split file exists.
+4. No task-specific segmentation adapter is registered for Prithvi-EO-2.0-300M.
+5. No registered dataset is verified as compatible with this five-crop task and region.
+6. No approved GeoJSON study polygon is registered for this region.
+7. Leakage checks cannot pass until validated spatial split assignments exist.
+8. No owner-approved task, label schema, metric configuration and split protocol are bound to an evaluation manifest.
+9. No task-specific segmentation adapter is registered for SatMAE.
+10. No task-specific segmentation adapter is registered for CROMA.
+11. No task-specific segmentation adapter is registered for ResNet-50.
+
+A job that is then cancelled reads **CANCELLED**. This is by design: the job is stopped before inference, no model is loaded, and no metric is calculated. Real (13-class AgriFieldNet) evaluations are shown on the Compare page.
+
 THE ORIGINAL SIX-CLASS, FIVE-REGION FOUNDATION-MODEL COMPARISON HAS NOT YET BEEN COMPLETED.

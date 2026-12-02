@@ -9,6 +9,42 @@
 | `npm run build` | Passed |
 | `npm run test:ui` | 10 passed, 4 failed. The suite ran against stale servers from an earlier session that held ports 3000/8000, so the result is not meaningful. |
 
+## Evaluation-day verification (2026-12-03, final)
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python.exe -m pytest -q` | **77 passed, 1 skipped, 0 failed** |
+| `npm run test:api` | **74 run: 73 passed, 1 skipped, 0 failed** |
+| `npm run build` | **Compiled successfully** |
+| `npm run test:ui` | **22 passed, 0 failed** (fresh SQLite, production build) |
+| `run_demo.ps1`, starting with no `.next-build` and no demo DB | Built, started API and web, printed the URL; all 8 pages visited with Playwright and **0 console errors** |
+| Screenshots | `docs/screenshots/overview.png`, `compare.png`, `methodology.png` |
+
+The skip is the authorized crop-recommendation fixture (`crop_dataset_rag_ready.json`), which is not on this machine.
+
+**Final numbers.** All are from run `b80445c0` (`max_iter=1000`, all folds converged), on the shared 70,881-pixel sample with the same grouped field-ID folds. Mean of 5 folds; present-class macro F1 has its 95% field-bootstrap CI.
+
+| Model | Accuracy | Macro F1 (present) [95% CI] | mIoU |
+|---|---:|---:|---:|
+| Spectral RF (`d998d050`) | 0.562 | 0.266 [0.257, 0.278] | 0.184 |
+| Spectral bands + linear head | 0.585 | 0.180 [0.175, 0.185] | 0.133 |
+| ResNet-50 (frozen) + linear head | 0.520 | 0.256 [0.240, 0.279] | 0.170 |
+| Prithvi-EO-2.0-300M (frozen) + linear head | 0.557 | 0.271 [0.254, 0.290] | 0.185 |
+| SatMAE, CROMA | Blocked | Blocked | Blocked |
+
+**Separate reference row (not directly comparable):** the all-tile Spectral RF `78b3b2c8` on 171,738 pixels had accuracy 0.567, present-class macro F1 0.276 and mIoU 0.189.
+
+**Superseded preliminary run:** `db3483c5` (`max_iter=300`). It is archived and not quoted.
+
+**UI consistency fixes made today:**
+- The six-class card now reads "Six-class study (crop, region): blocked". SatMAE and CROMA show their exact block reasons; Prithvi and ResNet-50 point to the 13-class probe. A notice links to the measured comparison, and the "Demo metadata only" footer was replaced with accurate wording.
+- A cancelled job now explains that cancellation happens before inference by design.
+- The 11 readiness blockers are listed verbatim in `remaining_blockers.md`.
+- The header ring has a tooltip explaining what it measures (present/verified prerequisite checks out of all planned checks, plus the hash-verified count).
+- The 171,738-pixel RF is labelled "not directly comparable" on the Overview and Compare pages and in the docs.
+- The Next.js proxy timeout was raised, so a cold-cache AgriFieldNet registration no longer shows a 500.
+- Scope-note and delta-pill colours now meet WCAG AA contrast.
+
 ## Overview redesign verification (2026-12-03)
 
 | Check | Result |

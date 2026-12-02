@@ -137,7 +137,7 @@ test("model library add actions select the model in the comparison workspace", a
   }
 });
 
-test("comparison controls save context only, show Phase-II placeholders, and export a truthful CSV", async ({ page }) => {
+test("comparison controls save context only, show the blocked six-class card, and export a truthful CSV", async ({ page }) => {
   await page.goto("/");
   await page.locator(".nav-item").nth(1).click();
   await expect(page.locator(".model-choice")).toHaveCount(4);
@@ -154,11 +154,20 @@ test("comparison controls save context only, show Phase-II placeholders, and exp
 
   await expect(page.getByText("Comparison setup saved — no model inference was run.")).toBeVisible();
   await expect(page.locator(".result-table tbody tr")).toHaveCount(4);
-  await expect(page.locator(".result-table")).toContainText("Not yet evaluated — Phase-II");
+  await expect(page.locator(".result-panel h2")).toContainText("Six-class study (Rice, Maharashtra): blocked");
+  await expect(page.locator(".result-table")).not.toContainText("Not yet evaluated");
+  const comparison = await (await page.request.get("http://127.0.0.1:8000/api/evaluations/comparison")).json();
+  for (const blocked of comparison.rows.filter((row) => row.status === "BLOCKED")) {
+    // SatMAE and CROMA show their exact recorded block reason in the six-class card.
+    const name = blocked.model === "satmae" ? "SatMAE" : "CROMA";
+    await expect(page.locator(".result-table tr").filter({ hasText: name })).toContainText(blocked.blocked_reason);
+  }
+  await expect(page.locator(".result-table tr").filter({ hasText: "Prithvi" })).toContainText("separate AgriFieldNet 13-class probe");
+  await expect(page.locator(".result-footnote").first()).toContainText("Measured results are in the AgriFieldNet 13-class comparison");
   await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
   await expect(page.locator(".winner-banner")).toHaveCount(0);
   await expect(page.locator(".mini-bar-chart")).toHaveCount(0);
-  await expect(page.locator(".unmeasured-chart")).toContainText("Not yet evaluated — Phase-II");
+  await expect(page.locator(".unmeasured-chart")).toContainText("Measured results exist only for the separate AgriFieldNet 13-class frozen-probe comparison");
   await expect(page.locator(".context-panel")).toContainText("Maharashtra");
   await expect(page.locator(".context-panel")).toContainText("Evaluation blocked");
   await expect(page.locator(".context-panel")).toContainText("task-compatible five-crop ground-truth labels");
@@ -170,7 +179,7 @@ test("comparison controls save context only, show Phase-II placeholders, and exp
   ]);
   expect(download.suggestedFilename()).toMatch(/^agrifm-.+\.csv$/);
   const contents = await readFile(await download.path(), "utf8");
-  expect(contents).toContain('"Not yet evaluated — Phase-II"');
+  expect(contents).toContain('"Blocked — six-class study not evaluated"');
   expect(contents).toContain('"is_demo"');
   expect(contents).toContain('"true"');
   expect(contents).toContain('"evaluation_status"');
@@ -253,6 +262,25 @@ test("evaluation job readiness, cancellation, and history are connected", async 
   const latest = page.locator(".job-history-item").first();
   await latest.getByRole("button", { name: "Cancel" }).click();
   await expect(latest.locator(".job-status")).toContainText("CANCELLED");
+  await page.locator(".nav-item").nth(1).click();
+  const summary = page.locator(".job-summary");
+  await expect(summary).toContainText("Latest job: CANCELLED");
+  await expect(summary).toContainText("Cancelled before inference by design; no model was loaded and no metrics were calculated.");
+  const blockerSummary = await summary.locator("details summary").textContent();
+  const count = Number(blockerSummary.match(/\d+/)[0]);
+  await summary.locator("details summary").click();
+  await expect(summary.locator("details li")).toHaveCount(count);
+});
+
+test("header readiness ring explains what the percentage measures", async ({ page }) => {
+  const overview = await (await page.request.get("http://127.0.0.1:8000/api/dashboard/overview")).json();
+  await page.goto("/");
+  const ring = page.locator('[data-widget="header-ring"]');
+  await ring.hover();
+  const tip = ring.locator(".af-ring-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText(`${overview.readiness.present.toLocaleString("en-US")} of ${overview.readiness.total.toLocaleString("en-US")} planned prerequisite checks`);
+  await expect(tip).toContainText("not a model score");
 });
 
 test("empty results state can save a context-only setup", async ({ page }) => {
@@ -309,6 +337,8 @@ test("responsive navigation fits target widths, has visible focus, scrolls verti
     const workspaceTitle = page.locator(".af-brand strong");
     expect(await workspaceTitle.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await workspaceTitle.evaluate((el) => el.clientWidth));
     expect(await page.locator("body").evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await page.locator("body").evaluate((el) => el.clientWidth));
+    // Check contrast on the fully loaded dashboard, not on the loading state.
+    await expect(page.getByTestId("kpi-accuracy")).toBeVisible({ timeout: 20000 });
     const contrastFailures = await page.evaluate(() => {
       const parse = (value) => value.match(/[\d.]+/g).map(Number);
       const luminance = (rgb) => rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);

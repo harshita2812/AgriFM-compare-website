@@ -10,7 +10,8 @@ import {
 import OverviewDashboard from "./OverviewDashboard";
 
 const API = "/api";
-const NOT_EVALUATED = "Not yet evaluated — Phase-II";
+const NOT_EVALUATED = "Blocked — six-class study not evaluated";
+const PROBE_MODEL = { prithvi: "prithvi", resnet: "resnet50", satmae: "satmae", croma: "croma" };
 const fmt = (date) => new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
 async function request(path, options) {
@@ -310,7 +311,9 @@ function LogoMark({ size = 32 }) {
 function ReadinessRing({ ring }) {
   const percent = Number.isFinite(ring?.percent) ? ring.percent : null;
   const radius = 17, circumference = 2 * Math.PI * radius;
-  return <span className="af-ring" data-widget="header-ring" role="img" aria-label={percent == null ? "Readiness loading" : `${percent}% of planned six-class prerequisites present (${ring.present} of ${ring.total})`} title={ring?.basis}>
+  const tip = percent == null ? "Readiness loading" : `Six-class readiness: ${percent}% = ${ring.present.toLocaleString("en-US")} of ${ring.total.toLocaleString("en-US")} planned prerequisite checks are present and verified (${ring.items} model × region × crop combinations × ${ring.components_per_item} components: checkpoint, adapter, imagery, labels, AOI, split, …). Hash-verified files: ${ring.hash_verified} of ${ring.hash_checked} checked. This is data/asset readiness, not a model score.`;
+  return <span className="af-ring" data-widget="header-ring" role="img" tabIndex={0} aria-label={tip}>
+    <span className="af-ring-tip" role="tooltip">{tip}</span>
     <svg viewBox="0 0 42 42" width="42" height="42"><circle cx="21" cy="21" r={radius} className="af-ring-track" />
       {percent != null && <circle cx="21" cy="21" r={radius} className="af-ring-value" strokeDasharray={`${(percent / 100) * circumference} ${circumference}`} transform="rotate(-90 21 21)" />}</svg>
     <b>{percent == null ? "…" : `${percent}%`}</b>
@@ -522,7 +525,7 @@ function MeasuredComparison({ benchmark, onRetry }) {
         </tr>)}
       </tbody></table></div>
     </>}
-    {referenceRows.length > 0 && <details className="reference-runs"><summary>Separate reference row — all-tile Spectral Random Forest on a different (171,738-pixel) sample; not part of the 70,881-pixel comparison above</summary><ul>{referenceRows.map((row) => <li key={row.run_id}>{row.model_name} · run {row.run_id} · {row.sample_pixel_count?.toLocaleString("en-US")} pixels · accuracy {fixed3(row.metrics?.overall_accuracy?.mean)} · present-class macro F1 {fixed3(row.metrics?.macro_f1_present?.mean)} · mIoU {fixed3(row.metrics?.mIoU?.mean)} · provenance {row.provenance_status}</li>)}</ul></details>}
+    {referenceRows.length > 0 && <details className="reference-runs"><summary>Separate reference row — not directly comparable: all-tile Spectral Random Forest on a different (171,738-pixel) sample, not part of the 70,881-pixel comparison above</summary><ul>{referenceRows.map((row) => <li key={row.run_id}>{row.model_name} · run {row.run_id} · {row.sample_pixel_count?.toLocaleString("en-US")} pixels · accuracy {fixed3(row.metrics?.overall_accuracy?.mean)} · present-class macro F1 {fixed3(row.metrics?.macro_f1_present?.mean)} · mIoU {fixed3(row.metrics?.mIoU?.mean)} · provenance {row.provenance_status}</li>)}</ul></details>}
   </section>;
 }
 
@@ -725,12 +728,12 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
         <div className="run-controls"><div className="run-notice"><ShieldCheck size={15} /><span>Controlled setup · same region, crop &amp; season for all models</span></div><button className="button primary run-button" disabled={busy || selectedModels.length < 2} onClick={onRun}>{busy ? <><span className="spinner" /> Saving…</> : <><Check size={15} /> Save comparison setup</>}</button></div>
       </section>
       <section className="panel result-panel">
-        <div className="panel-heading"><div><h2>Evaluation results</h2><p>{run ? `${run.crop} · ${run.region_name || regionLabel(run.region_id)} · ${run.season}` : "Save a comparison setup to record the context"}</p></div>{run && <button className="icon-button export-button" aria-label="Download results as CSV" title="Download results as CSV" onClick={() => downloadCsv(run)}><Download size={16} /></button>}</div>
+        <div className="panel-heading"><div><h2>{run ? `Six-class study (${run.crop}, ${run.region_name || regionLabel(run.region_id)}): blocked` : "Six-class study: blocked"}</h2><p>{run ? `${run.season} · saved setup only; no inference is run` : "Save a comparison setup to record the context"}</p></div>{run && <button className="icon-button export-button" aria-label="Download results as CSV" title="Download results as CSV" onClick={() => downloadCsv(run)}><Download size={16} /></button>}</div>
         {winner && <div className="winner-banner"><div className="winner-medal"><Target size={17} /></div><div><span>TOP PERFORMER · F1 SCORE</span><strong>{winner.model_name}</strong></div><span className="winner-score">{winner.f1}%</span></div>}
-        {results.length ? <div className="result-table-wrap"><table className="result-table"><thead><tr><th>MODEL</th><th>F1 ↑</th><th>IoU</th><th>ACC.</th><th>KAPPA</th><th>MS/TILE</th></tr></thead><tbody>{[...results].sort((a, b) => Number(b.f1) - Number(a.f1)).map((r, i) => <tr key={r.model_id} className={winner && r.model_id === winner.model_id ? "top-row" : ""}><td><span className="result-model"><i style={{ background: r.color }} />{r.model_name}{winner && r.model_id === winner.model_id && <span className="best-tag">BEST</span>}</span></td><td className={Number.isFinite(r.f1) ? "strong-cell" : "not-evaluated"}>{metricText(r.f1)}</td><td className="not-evaluated">{metricText(r.iou)}</td><td className="not-evaluated">{metricText(r.accuracy)}</td><td className="not-evaluated">{metricText(r.kappa)}</td><td className="not-evaluated">{metricText(r.latency)}</td></tr>)}</tbody></table><div className="result-footnote"><CircleHelp size={13} /><span>Demo metadata only. Metrics remain unevaluated until Phase-II ground-truth validation.</span></div></div> : <div className="result-empty"><div className="empty-graphic"><BarChart3 size={26} /></div><strong>Results will appear here</strong><span>Select your models and save the comparison setup. No inference is run.</span><button className="text-button" onClick={() => onRun()}>Save current setup <ArrowRight size={14} /></button></div>}
+        {results.length ? <div className="result-table-wrap"><table className="result-table"><thead><tr><th>MODEL</th><th>F1 ↑</th><th>IoU</th><th>ACC.</th><th>KAPPA</th><th>MS/TILE</th></tr></thead><tbody>{[...results].sort((a, b) => Number(b.f1) - Number(a.f1)).map((r, i) => <tr key={r.model_id} className={winner && r.model_id === winner.model_id ? "top-row" : ""}><td><span className="result-model"><i style={{ background: r.color }} />{r.model_name}{winner && r.model_id === winner.model_id && <span className="best-tag">BEST</span>}</span></td>{Number.isFinite(r.f1) ? <><td className="strong-cell">{r.f1}</td><td>{metricText(r.iou)}</td><td>{metricText(r.accuracy)}</td><td>{metricText(r.kappa)}</td><td>{metricText(r.latency)}</td></> : <td colSpan={5} className="six-class-status"><SixClassStatus modelId={r.model_id} benchmark={benchmark} /></td>}</tr>)}</tbody></table><div className="result-footnote"><CircleHelp size={13} /><span>Catalog entries and saved setups are metadata; this six-class card has no metrics. Measured results are in the AgriFieldNet 13-class comparison at the top of this Compare page.</span></div></div> : <div className="result-empty"><div className="empty-graphic"><BarChart3 size={26} /></div><strong>Results will appear here</strong><span>Select your models and save the comparison setup. No inference is run.</span><button className="text-button" onClick={() => onRun()}>Save current setup <ArrowRight size={14} /></button></div>}
         {results.length > 0 && (winner
           ? <div className="mini-bar-chart">{[...results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1).map((r) => <div className="mini-bar-row" key={r.model_id}><span>{r.model_name}</span><div><i style={{ width: `${r.f1}%`, background: r.color }} /></div><strong>{r.f1}</strong></div>)}</div>
-          : <div className="unmeasured-chart">{NOT_EVALUATED}</div>)}
+          : <div className="unmeasured-chart measured-pointer" role="note">Measured results exist only for the separate AgriFieldNet 13-class frozen-probe comparison → <button className="text-button" onClick={() => document.querySelector(".measured-comparison")?.scrollIntoView({ behavior: "smooth", block: "start" })}>see the measured comparison on this Compare page</button></div>)}
       </section>
     </div>
     {run && <>
@@ -750,6 +753,7 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
         <div className="job-actions">
           <button disabled={busy} onClick={() => onCreateJob(run)}>Check readiness &amp; create evaluation job</button>
           {job && <div className="job-summary" aria-live="polite"><strong>Latest job: {job.status.toUpperCase()}</strong><span>{job.detail}</span>
+            {job.status === "cancelled" && <span className="job-cancel-note">Cancelled before inference by design; no model was loaded and no metrics were calculated. Real evaluations are shown on the Compare page.</span>}
             {job.readiness?.blocking_reasons?.length > 0 && <details><summary>{job.readiness.blocking_reasons.length} blockers and next steps</summary><ul>{job.readiness.blocking_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
             <div>{job.status === "blocked" && <button disabled={busy} onClick={() => onExecuteJob(job)}>Recheck prerequisites</button>}{!["cancelled", "completed", "failed"].includes(job.status) && <button disabled={busy} onClick={() => onCancelJob(job)}>Cancel job</button>}</div>
           </div>}
@@ -772,6 +776,14 @@ function EvaluationHistory({ jobs, onSelect, onExecute, onCancel, busy }) {
         <div className="job-history-actions"><button onClick={() => onSelect(job)}>Select job</button>{job.status === "blocked" && <button disabled={busy} onClick={() => onExecute(job)}>Recheck prerequisites</button>}{!["cancelled", "completed", "failed"].includes(job.status) && <button disabled={busy} onClick={() => onCancel(job)}>Cancel</button>}</div>
       </article>)}</section>}
   </>;
+}
+
+function SixClassStatus({ modelId, benchmark }) {
+  const row = (benchmark?.data?.rows || []).find((item) => item.model === PROBE_MODEL[modelId]);
+  if (row?.status === "BLOCKED") {
+    return <span className="six-class-blocked"><span className="readiness-status readiness-blocked">Blocked</span> {row.blocked_reason}</span>;
+  }
+  return <span className="six-class-blocked"><span className="readiness-status readiness-blocked">Blocked</span> Six-class study not evaluated (no approved labels/AOIs).{row?.status === "MEASURED" && <> Measured only on the separate AgriFieldNet 13-class probe (run {String(row.run_id).slice(0, 8)}) — see the comparison above.</>}</span>;
 }
 
 function ContextItem({ icon: Icon, label, value }) {

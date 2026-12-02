@@ -4,6 +4,29 @@
 
 A local research-dashboard prototype for the B.Tech Major Project **“Foundation Model for Precision Agriculture: A Comparative Study”** at IILM University, Greater Noida, School of CSE, Session 2026–27. Personal names are intentionally omitted from the application and its saved data.
 
+## What works (verified 2026-12-02)
+
+**One-command demo (Windows):** `powershell -ExecutionPolicy Bypass -File .\run_demo.ps1`. It starts the API and web app and opens the browser. Pass `-AssetRoot <folder>` if the assets aren't in `D:\AgriFM-assets`. If the folder is missing, the app still runs and shows "asset not found" states.
+
+**Measured, from report files (separate 13-class AgriFieldNet benchmark, NOT the six-class, five-region study):**
+
+- **Spectral Random Forest:** grouped field-ID 5-fold CV over all 1,165 training tiles, run `78b3b2c8-16bb-462a-83f5-19992881fb09`. Results: overall accuracy 0.567 ± 0.011, present-class macro F1 0.276 ± 0.019, mIoU 0.189 ± 0.010. Source: `reports/evaluation/latest_run.md`.
+- **Frozen-encoder linear-probe comparison:**
+  - What ran: spectral bands, ResNet-50 (ImageNet) and Prithvi-EO-2.0-300M, each with the same linear head.
+  - Fairness: the same pixel sample, folds and metrics as RF run `d998d050…`, verified identical by the pipeline.
+  - Not run: SatMAE and CROMA are **blocked**, with the reasons recorded.
+  - Where to see it: the results table is in [`docs/EVALUATION_DEMO.md`](docs/EVALUATION_DEMO.md#measured-results-to-quote) and on the **Compare models** page.
+- The UI reads every number through `/api/evaluations/comparison` and `/api/evaluations/baseline/status`. Provenance is `verified` only when the saved prediction artifact re-hashes to the SHA-256 in its report.
+
+**Not done (future work):**
+
+- The six-class (Wheat/Rice/Cotton/Sugarcane/Maize/other), five-region foundation-model study. It is blocked on eight owner decisions (AOIs, Cotton, class schema, label source); see [`reports/implementation/remaining_blockers.md`](reports/implementation/remaining_blockers.md).
+- SatMAE and CROMA adapters.
+- Fine-tuning.
+- Spatial or leave-one-region-out validation.
+
+Status, test counts and limitations: [`reports/implementation/final_status.md`](reports/implementation/final_status.md). Demo script and examiner Q&A: [`docs/EVALUATION_DEMO.md`](docs/EVALUATION_DEMO.md).
+
 ## Run locally
 
 Requirements: Node.js 18+ and Python 3.10+.

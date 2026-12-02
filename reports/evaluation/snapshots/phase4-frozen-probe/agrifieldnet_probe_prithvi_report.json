@@ -1,0 +1,421 @@
+{
+ "run_id": "b80445c0-14cb-4b6d-ab64-9f63fae8989d",
+ "benchmark": "agrifieldnet-13-class-frozen-encoder-linear-probe",
+ "evaluation_status": "FROZEN_ENCODER_LINEAR_PROBE",
+ "scope": "AgriFieldNet 13-class pixel benchmark, grouped field-ID 5-fold CV, frozen encoder + linear head. Not the six-class, five-region study; not spatial generalisation.",
+ "dataset": "AgriFieldNet Competition v1.0",
+ "dataset_license": "CC-BY-4.0",
+ "dataset_manifest_sha256": "86497b353253a81cfc8434a555675eb688109d285c985aa706ec52b458404bca",
+ "git_revision": "fc1a457ad3cbbb738206c9b3243f33b9c0d75f8d",
+ "completed_at": "2026-12-02T18:25:25.989926+00:00",
+ "cross_validation_sample_count": 70881,
+ "cross_validation_field_count": 5489,
+ "configuration": {
+  "cpu_feasibility_note": "CPU-only, 5.9 GB RAM host: reduced sampling configuration chosen to bound feature memory.",
+  "feature_storage": "float16",
+  "head": {
+   "C": 1.0,
+   "max_iter": 1000,
+   "solver": "lbfgs",
+   "tuning": "none (fixed C; no test-fold information used)",
+   "type": "StandardScaler + multinomial LogisticRegression"
+  },
+  "max_pixels_per_field": 25,
+  "max_pixels_per_tile": 100,
+  "max_tiles": null,
+  "n_splits": 5,
+  "sampling_method": "run_agrifieldnet_baseline.sample_pixels (seeded per-tile sample, class-stratified per-field cap)",
+  "seed": 42
+ },
+ "model": "prithvi",
+ "model_id": "prithvi-300m",
+ "model_name": "Prithvi-EO-2.0-300M (frozen) + linear head",
+ "model_note": "Geospatial foundation model encoder, frozen; single time step.",
+ "sample_sha256": "27cda831a6f2519ad4b58f508def6cdbcd853f5f9cf1ee0b0b051fc7b839ded9",
+ "sample_identity_with_reference": {
+  "checks": {
+   "field_count": [
+    5489,
+    5489
+   ],
+   "fold_0_test_fields": [
+    true,
+    true
+   ],
+   "fold_0_test_pixels": [
+    13966,
+    13966
+   ],
+   "fold_1_test_fields": [
+    true,
+    true
+   ],
+   "fold_1_test_pixels": [
+    14273,
+    14273
+   ],
+   "fold_2_test_fields": [
+    true,
+    true
+   ],
+   "fold_2_test_pixels": [
+    14242,
+    14242
+   ],
+   "fold_3_test_fields": [
+    true,
+    true
+   ],
+   "fold_3_test_pixels": [
+    14485,
+    14485
+   ],
+   "fold_4_test_fields": [
+    true,
+    true
+   ],
+   "fold_4_test_pixels": [
+    13915,
+    13915
+   ],
+   "fold_count": [
+    5,
+    5
+   ],
+   "pixel_count": [
+    70881,
+    70881
+   ]
+  },
+  "matches": true,
+  "reference_report": "D:\\AgriFM-assets\\evaluations\\phase3-cv-reduced-v2\\agrifieldnet_spectral_rf_report.json",
+  "reference_report_sha256": "479fc6ddda540b7d4063cf911fe0ef2619483dc17fb2f53a97d5ce0572e8a498",
+  "reference_run_id": "d998d050-20f4-4a42-8c8b-48b7890b3b82"
+ },
+ "input_normalisation": {
+  "bands": [
+   "B02",
+   "B03",
+   "B04",
+   "B05",
+   "B06",
+   "B07",
+   "B08",
+   "B8A",
+   "B11",
+   "B12"
+  ],
+  "limitation": "Statistics include test-fold pixels (no labels used). Fold-specific statistics would require re-encoding per fold.",
+  "mean": [
+   39.29582,
+   38.362932,
+   41.016196,
+   44.006349,
+   55.795911,
+   64.382853,
+   61.122473,
+   71.020485,
+   72.475247,
+   51.304694
+  ],
+  "method": "label-free per-band z-score over all sampled pixels (all folds); identical for every model",
+  "std": [
+   3.496179,
+   4.784689,
+   8.441732,
+   7.622825,
+   6.272814,
+   7.41064,
+   7.245376,
+   8.56469,
+   16.989853,
+   15.085804
+  ]
+ },
+ "cross_validation_predictions": "D:\\AgriFM-assets\\evaluations\\phase4-frozen-probe\\agrifieldnet_probe_prithvi_oof_predictions.npz",
+ "cross_validation_predictions_sha256": "0da1c574648a2868e5d8aedbd71861f3c4f156ef6644df18729fe581f2faea8a",
+ "dependency_versions": {
+  "numpy": "2.5.5",
+  "rasterio": "1.5.2",
+  "safetensors": "0.8.0",
+  "scikit-learn": "1.9.1",
+  "torch": "2.8.0+cpu",
+  "torchvision": "0.23.0+cpu"
+ },
+ "encoder": {
+  "status": "FEATURES_EXTRACTED",
+  "checkpoint": {
+   "asset_id": "prithvi-300m",
+   "decoder_keys_ignored": 104,
+   "keys_loaded": 294,
+   "license": "Apache-2.0",
+   "path": "D:\\AgriFM-assets\\models\\prithvi-eo-2.0-300m.pt",
+   "revision": "9eb1b1102806593963daa333bcc491b1c6f8562f",
+   "sha256": "faab2c8b776f0723f93431747603a7ec586a54fc45473613b4322c29752486e7",
+   "sha256_verified_at_runtime": true,
+   "url": "https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M/resolve/9eb1b1102806593963daa333bcc491b1c6f8562f/Prithvi_EO_V2_300M.pt"
+  },
+  "preprocessing": {
+   "band_mapping": "HLS B02,B03,B04,B05(NIR-narrow),B06(SWIR1),B07(SWIR2) -> Sentinel-2 B02,B03,B04,B8A,B11,B12",
+   "bands": [
+    "B02",
+    "B03",
+    "B04",
+    "B8A",
+    "B11",
+    "B12"
+   ],
+   "feature_grid": [
+    14,
+    14
+   ],
+   "feature_layer": "final encoder LayerNorm, patch tokens (CLS dropped)",
+   "input_size": [
+    224,
+    224
+   ],
+   "normalisation": "dataset band z-score (AgriFieldNet is uint8 DN; published HLS reflectance mean/std not applicable)",
+   "pixel_to_feature": "nearest token: (row*14//256, col*14//256)",
+   "published_normalisation_not_used": {
+    "mean": [
+     1087.0,
+     1342.0,
+     1433.0,
+     2734.0,
+     1958.0,
+     1363.0
+    ],
+    "source": "Prithvi-EO-2.0-300M config.json at the pinned revision",
+    "std": [
+     2248.0,
+     2179.0,
+     2178.0,
+     1850.0,
+     1242.0,
+     1049.0
+    ]
+   },
+   "resize": "bilinear 256->224",
+   "temporal_frames": 1,
+   "temporal_pos_embed": "first time step of the pinned 4-frame 3-D sin-cos embedding"
+  },
+  "inference_ms_per_tile": 2086.13,
+  "inference_seconds_total": 2421.994,
+  "tiles_encoded": 1161
+ },
+ "cross_validation": {
+  "method": "grouped_5_fold_field_id",
+  "n_splits": 5,
+  "seed": 42,
+  "scope": "field-level cross-validation; not spatial generalization",
+  "summary": {
+   "mIoU": {
+    "mean": 0.18458184506283049,
+    "std": 0.008688211975368381
+   },
+   "macro_f1_all_13_classes": {
+    "mean": 0.2709855254726807,
+    "std": 0.011502505936426204
+   },
+   "macro_f1_present": {
+    "mean": 0.2709855254726807,
+    "std": 0.011502505936426204
+   },
+   "overall_accuracy": {
+    "mean": 0.5574893495977438,
+    "std": 0.007445445210141431
+   },
+   "weighted_f1": {
+    "mean": 0.5549648413824052,
+    "std": 0.0074865491911989745
+   }
+  },
+  "field_bootstrap": {
+   "method": "field_id_cluster_bootstrap",
+   "resampling_unit": "field_id",
+   "n_resamples": 1000,
+   "confidence_level": 0.95,
+   "seed": 42,
+   "confidence_intervals": {
+    "mIoU": {
+     "lower": 0.17246226219780142,
+     "upper": 0.19621913016813874,
+     "valid_resamples": 1000
+    },
+    "macro_f1_all_13_classes": {
+     "lower": 0.2538978848109524,
+     "upper": 0.28956185410467017,
+     "valid_resamples": 1000
+    },
+    "macro_f1_present": {
+     "lower": 0.2538978848109524,
+     "upper": 0.28956185410467017,
+     "valid_resamples": 1000
+    },
+    "overall_accuracy": {
+     "lower": 0.5436024262879575,
+     "upper": 0.5715562744991696,
+     "valid_resamples": 1000
+    },
+    "weighted_f1": {
+     "lower": 0.5399117511344999,
+     "upper": 0.5686731313497205,
+     "valid_resamples": 1000
+    }
+   }
+  },
+  "folds": [
+   {
+    "fold": 0,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56915,
+    "test_pixel_count": 13966,
+    "per_class_support_all_13": {
+     "1": 5558,
+     "13": 43,
+     "14": 43,
+     "15": 170,
+     "16": 11,
+     "2": 2736,
+     "3": 210,
+     "36": 215,
+     "4": 3305,
+     "5": 48,
+     "6": 551,
+     "8": 123,
+     "9": 953
+    },
+    "overall_accuracy": 0.5601460690247745,
+    "macro_f1_present": 0.2534768195617558,
+    "macro_f1_all_13_classes": 0.2534768195617558,
+    "weighted_f1": 0.5590669995023163,
+    "mIoU": 0.17212031342011774,
+    "head_iterations": 573,
+    "head_converged": true
+   },
+   {
+    "fold": 1,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56608,
+    "test_pixel_count": 14273,
+    "per_class_support_all_13": {
+     "1": 5415,
+     "13": 218,
+     "14": 36,
+     "15": 121,
+     "16": 2,
+     "2": 2863,
+     "3": 226,
+     "36": 351,
+     "4": 3487,
+     "5": 19,
+     "6": 492,
+     "8": 100,
+     "9": 943
+    },
+    "overall_accuracy": 0.5602185945491488,
+    "macro_f1_present": 0.268402221917016,
+    "macro_f1_all_13_classes": 0.268402221917016,
+    "weighted_f1": 0.5553809159455934,
+    "mIoU": 0.18171129304668804,
+    "head_iterations": 572,
+    "head_converged": true
+   },
+   {
+    "fold": 2,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56639,
+    "test_pixel_count": 14242,
+    "per_class_support_all_13": {
+     "1": 5387,
+     "13": 209,
+     "14": 30,
+     "15": 105,
+     "16": 16,
+     "2": 2637,
+     "3": 296,
+     "36": 336,
+     "4": 3513,
+     "5": 44,
+     "6": 387,
+     "8": 215,
+     "9": 1067
+    },
+    "overall_accuracy": 0.5661423957309367,
+    "macro_f1_present": 0.27780534004838314,
+    "macro_f1_all_13_classes": 0.27780534004838314,
+    "weighted_f1": 0.5639051691077016,
+    "mIoU": 0.19505453971032682,
+    "head_iterations": 510,
+    "head_converged": true
+   },
+   {
+    "fold": 3,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56396,
+    "test_pixel_count": 14485,
+    "per_class_support_all_13": {
+     "1": 5805,
+     "13": 134,
+     "14": 3,
+     "15": 106,
+     "16": 62,
+     "2": 2889,
+     "3": 287,
+     "36": 417,
+     "4": 3527,
+     "5": 82,
+     "6": 375,
+     "8": 87,
+     "9": 711
+    },
+    "overall_accuracy": 0.5463583016914049,
+    "macro_f1_present": 0.27124130623804077,
+    "macro_f1_all_13_classes": 0.27124130623804077,
+    "weighted_f1": 0.5439520479053693,
+    "mIoU": 0.18410240691473895,
+    "head_iterations": 566,
+    "head_converged": true
+   },
+   {
+    "fold": 4,
+    "train_field_count": 4392,
+    "test_field_count": 1097,
+    "train_pixel_count": 56966,
+    "test_pixel_count": 13915,
+    "per_class_support_all_13": {
+     "1": 5701,
+     "13": 217,
+     "14": 13,
+     "15": 56,
+     "16": 47,
+     "2": 2546,
+     "3": 221,
+     "36": 349,
+     "4": 3301,
+     "5": 36,
+     "6": 518,
+     "8": 117,
+     "9": 793
+    },
+    "overall_accuracy": 0.5545813869924542,
+    "macro_f1_present": 0.2840019395982078,
+    "macro_f1_all_13_classes": 0.2840019395982078,
+    "weighted_f1": 0.5525190744510449,
+    "mIoU": 0.18992067222228076,
+    "head_iterations": 557,
+    "head_converged": true
+   }
+  ]
+ },
+ "snapshot": {
+  "kind": "trimmed committed copy of a pipeline report",
+  "source_report": "D:\\AgriFM-assets\\evaluations\\phase4-frozen-probe\\agrifieldnet_probe_prithvi_report.json",
+  "source_report_sha256": "d266abf91286a9f882941f3e001a8d4ff6c4bd32756d770dd2438ffb7a0c12e5",
+  "note": "Values copied verbatim; per-field lists, confusion matrices and prediction artifacts are only in the source."
+ }
+}

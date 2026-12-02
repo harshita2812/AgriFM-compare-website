@@ -8,8 +8,19 @@
 | GAP-04 — Research-integrity copy | Fixed | Unavailable: this workspace has no Git repository and Git is not available. | `tests/test_api.py` — methodology wording; `tests/e2e/app.spec.js` — methodology, disclaimer, blocked status, Phase-II placeholders. | UI/API say no inference ran, performance results are unavailable, and F1 is proposed rather than an active ranking metric. | None for the verified copy; keep the boundary until a real evaluation is available. |
 | GAP-05 — Dataset readiness labels | Fixed | Unavailable: this workspace has no Git repository and Git is not available. | `tests/test_api.py` — catalog status and legacy migration; `tests/e2e/app.spec.js` — catalog status. | Catalog uses `Metadata only` or `Reference`; database startup migration updates stored legacy statuses. | Source ingestion and evaluation availability remain blocked by GAP-02. |
 | Current audit GAP-03 — Development dependency advisory | Blocked (mitigated, not fixed) | No Git repository/tooling is available for commits. | Existing API/UI suites and both builds rerun after the toolchain change. | Vite 6.4.6 + `@vitejs/plugin-react` 4.7.0 retain a passing compatibility build. Vite dev server now binds `127.0.0.1`. Latest `npm audit --json`: 4 high advisories via `picomatch <=4.0.7`, exit 1; `npm audit --omit=dev`: 0 vulnerabilities, exit 0. | No patched `picomatch` release was available in registry at audit time. Keep Vite compatibility server local-only; update once a compatible fixed dependency is published. |
+| GAP-02 (update 2026-12-02) — Real imagery-to-metrics evaluation | Partial: done for the separate AgriFieldNet 13-class benchmark; Blocked for the six-class study | `d1bd93e`, `fc1a457` and the final evaluation-night commit | `tests/test_frozen_probe.py` (14 tests); 4 new Playwright tests | Frozen ResNet-50 and Prithvi-EO-2.0 linear probes plus spectral baselines were run on the same 70,881-pixel sample and the same grouped field-ID folds (probe run `b80445c0…`). Results are read from report JSONs; see `reports/evaluation/latest_run.md`. | Six-class labels/AOIs (8 owner decisions); SatMAE/CROMA adapters; spatial validation. |
+| GAP-03 (update 2026-12-02) — Reproducible evaluation provenance | Fixed for pipeline-produced benchmark runs | as above | `ComparisonEndpointTests` (verified vs tampered artifact) | Every probe report records run ID, git revision, code SHA-256s, dataset manifest hash, runtime-verified checkpoint hashes, config, seed, sample hash, hardware, stage timings and per-fold metrics. The API shows `verified` only when the prediction artifact re-hashes correctly. | User-declared provenance on saved setups remains `declared_unverified`. |
+| Demo stability (2026-12-02) | Fixed | as above | Playwright console-error and 400 px overflow test | `run_demo.ps1`; graceful missing-asset states; overflow fixes. | None known. |
 
 ## Validation evidence
+
+Latest rerun, 2026-12-03:
+- `pytest`: 71 passed, 1 skipped.
+- `npm run test:api`: 68 run, OK (skipped=1).
+- `npm run test:ui`: 18 passed.
+- `npm run build`: passed.
+
+The 2026-11-18 evidence below is historical.
 
 Latest local validation rerun: 2026-11-18.
 

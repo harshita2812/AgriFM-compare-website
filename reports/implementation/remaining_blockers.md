@@ -44,4 +44,34 @@ See [`test_execution.md`](./test_execution.md) for test counts and the outstandi
 6. Rerun and audit the all-available-tile grouped field-ID cross-validation benchmark in an environment where it can complete. The attempt here was stopped after over an hour without a report or artifacts. The smoke benchmark, spatial mechanism artifact audit, Python/API tests, UI tests, and production build are verified; the authorized crop recommendation fixture is still unavailable.
 7. Fresh Git status and push verification. No commit or push was attempted.
 
+## Evaluation-night update (2026-12-02)
+
+- Item 6 above is resolved: the all-tile grouped field-ID CV completed (run `78b3b2c8-16bb-462a-83f5-19992881fb09`; see [`latest_run.md`](../evaluation/latest_run.md)).
+- Item 5 is partly resolved, **for the AgriFieldNet 13-class linear probe only**:
+  - ResNet-50 and Prithvi-EO-2.0-300M load with runtime SHA-256 verification and strict key matching (`ml/pipeline/frozen_encoders.py`). They were evaluated as frozen encoders with a linear head.
+  - SatMAE and CROMA remain **BLOCKED**: no adapter was implemented in the timebox, and CROMA's radar branch has no Sentinel-1 input in AgriFieldNet.
+  - No six-class segmentation head exists.
+- Item 7: commits were made locally. Nothing was pushed.
+
+## Six-class, five-region study: owner-decision checklist (future work)
+
+None of these has been decided, and nothing below has been run. The same list is served by `GET /api/methodology` (`owner_decisions`) and shown on the Methodology page under "future work".
+
+- [ ] **1. AOI boundary source for Punjab.** Recommended default: an authoritative government or published administrative boundary, with its source and version recorded.
+- [ ] **2. AOI boundary source for Western Uttar Pradesh.** Recommended default: a supervisor-approved district set or polygon, not inferred from Delhi/NCR or a centre point.
+- [ ] **3. AOI boundary source for Maharashtra.** Recommended default: approved districts or a published polygon with explicit provenance.
+- [ ] **4. AOI boundary source for Karnataka.** Recommended default: approved districts or a published polygon with explicit provenance.
+- [ ] **5. AOI boundary source for Bihar.** Recommended default: approved districts or a published polygon with explicit provenance.
+- [ ] **6. Cotton handling.** Recommended default: obtain licensed, independent Cotton ground truth before adding Cotton.
+- [ ] **7. Target class schema.** Recommended default: keep Wheat/Rice/Cotton/Sugarcane/Maize/other until compatible data is identified.
+- [ ] **8. Label source.** Recommended default: independently collected, licensed, spatially assigned ground truth, not model-derived land-cover maps.
+
+Once all eight are recorded in a study manifest (AOI geometry hashes, class schema, label/imagery/split manifests, model checkpoint mapping, and block bootstrap enabled), run this command:
+
+```powershell
+.\.venv\Scripts\python.exe -m ml.pipeline.research_evaluation D:\AgriFM-assets\study\six_class_manifest.json --output D:\AgriFM-assets\evaluations\six-class\preflight.json
+```
+
+Until then the command exits with code 2 and lists the blockers. It is a fail-closed preflight only: the six-class training and evaluation runner that would follow it is future work and has not been written. No six-class metric has been produced or estimated.
+
 THE ORIGINAL SIX-CLASS, FIVE-REGION FOUNDATION-MODEL COMPARISON HAS NOT YET BEEN COMPLETED.

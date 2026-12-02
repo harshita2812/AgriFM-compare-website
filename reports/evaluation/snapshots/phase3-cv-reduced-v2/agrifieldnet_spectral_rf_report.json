@@ -1,0 +1,251 @@
+{
+ "run_id": "d998d050-20f4-4a42-8c8b-48b7890b3b82",
+ "benchmark": "agrifieldnet-13-class-spectral-pixel-baseline",
+ "evaluation_status": "CROSS_VALIDATED_BASELINE",
+ "evaluation_label": "cross-validated baseline",
+ "dataset": "AgriFieldNet Competition v1.0",
+ "dataset_license": "CC-BY-4.0",
+ "dataset_manifest_sha256": "86497b353253a81cfc8434a555675eb688109d285c985aa706ec52b458404bca",
+ "git_revision": "6a0ab0b33c8a4bf851fae4921b1ffe02d09a040b",
+ "completed_at": "2026-12-02T11:38:29.786058+00:00",
+ "cross_validation_sample_count": 70881,
+ "cross_validation_field_count": 5489,
+ "configuration": {
+  "band_selection": [
+   "B02",
+   "B03",
+   "B04",
+   "B05",
+   "B06",
+   "B07",
+   "B08",
+   "B8A",
+   "B11",
+   "B12"
+  ],
+  "fold_timeout_seconds": 1800,
+  "max_pixels_per_field": 25,
+  "max_pixels_per_tile": 100,
+  "max_tiles": null,
+  "missing_value_mask": "label/field zero excluded; all selected bands finite and non-zero",
+  "n_estimators": 20,
+  "n_jobs": -1,
+  "n_splits": 5,
+  "sampling_method": "seeded per-tile sample followed by class-stratified per-field cap",
+  "seed": 42
+ },
+ "model": "RandomForestClassifier spectral baseline",
+ "cross_validation_predictions": "D:\\AgriFM-assets\\evaluations\\phase3-cv-reduced-v2\\agrifieldnet_cross_validation_predictions.npz",
+ "cross_validation_predictions_sha256": "81e021899896b0cebd1809c9015c2691deebef4f1ded419bbdbaddc2d57e7b03",
+ "dependency_versions": {
+  "joblib": "1.6.0",
+  "numpy": "2.5.5",
+  "rasterio": "1.5.2",
+  "scikit-learn": "1.9.1"
+ },
+ "cross_validation": {
+  "method": "grouped_5_fold_field_id",
+  "n_splits": 5,
+  "seed": 42,
+  "scope": "field-level cross-validation; not spatial generalization",
+  "summary": {
+   "mIoU": {
+    "mean": 0.1842614211125034,
+    "std": 0.007775789165836356
+   },
+   "macro_f1_all_13_classes": {
+    "mean": 0.2657514316859451,
+    "std": 0.008247863815696461
+   },
+   "macro_f1_present": {
+    "mean": 0.2657514316859451,
+    "std": 0.008247863815696461
+   },
+   "overall_accuracy": {
+    "mean": 0.5621233389169988,
+    "std": 0.014612291722235013
+   },
+   "weighted_f1": {
+    "mean": 0.5749460725798945,
+    "std": 0.014070952688691978
+   }
+  },
+  "field_bootstrap": {
+   "method": "field_id_cluster_bootstrap",
+   "resampling_unit": "field_id",
+   "n_resamples": 1000,
+   "confidence_level": 0.95,
+   "seed": 42,
+   "confidence_intervals": {
+    "mIoU": {
+     "lower": 0.17811507072901733,
+     "upper": 0.19307405872213246,
+     "valid_resamples": 1000
+    },
+    "macro_f1_all_13_classes": {
+     "lower": 0.2573229011875729,
+     "upper": 0.27782278696621,
+     "valid_resamples": 1000
+    },
+    "macro_f1_present": {
+     "lower": 0.2573229011875729,
+     "upper": 0.27782278696621,
+     "valid_resamples": 1000
+    },
+    "overall_accuracy": {
+     "lower": 0.5513626469561963,
+     "upper": 0.5727051252245872,
+     "valid_resamples": 1000
+    },
+    "weighted_f1": {
+     "lower": 0.5631601680769073,
+     "upper": 0.5862297186433333,
+     "valid_resamples": 1000
+    }
+   }
+  },
+  "folds": [
+   {
+    "fold": 0,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56915,
+    "test_pixel_count": 13966,
+    "per_class_support_all_13": {
+     "1": 5558,
+     "13": 43,
+     "14": 43,
+     "15": 170,
+     "16": 11,
+     "2": 2736,
+     "3": 210,
+     "36": 215,
+     "4": 3305,
+     "5": 48,
+     "6": 551,
+     "8": 123,
+     "9": 953
+    },
+    "overall_accuracy": 0.575468996133467,
+    "macro_f1_present": 0.26396881630218516,
+    "macro_f1_all_13_classes": 0.26396881630218516,
+    "weighted_f1": 0.5894919463259768,
+    "mIoU": 0.1842335856310511
+   },
+   {
+    "fold": 1,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56608,
+    "test_pixel_count": 14273,
+    "per_class_support_all_13": {
+     "1": 5415,
+     "13": 218,
+     "14": 36,
+     "15": 121,
+     "16": 2,
+     "2": 2863,
+     "3": 226,
+     "36": 351,
+     "4": 3487,
+     "5": 19,
+     "6": 492,
+     "8": 100,
+     "9": 943
+    },
+    "overall_accuracy": 0.5742310656484271,
+    "macro_f1_present": 0.27783100691233226,
+    "macro_f1_all_13_classes": 0.27783100691233226,
+    "weighted_f1": 0.5850908657534423,
+    "mIoU": 0.19352582503484347
+   },
+   {
+    "fold": 2,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56639,
+    "test_pixel_count": 14242,
+    "per_class_support_all_13": {
+     "1": 5387,
+     "13": 209,
+     "14": 30,
+     "15": 105,
+     "16": 16,
+     "2": 2637,
+     "3": 296,
+     "36": 336,
+     "4": 3513,
+     "5": 44,
+     "6": 387,
+     "8": 215,
+     "9": 1067
+    },
+    "overall_accuracy": 0.562491223142817,
+    "macro_f1_present": 0.26722565049366453,
+    "macro_f1_all_13_classes": 0.26722565049366453,
+    "weighted_f1": 0.574475405183329,
+    "mIoU": 0.18681900734125756
+   },
+   {
+    "fold": 3,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56396,
+    "test_pixel_count": 14485,
+    "per_class_support_all_13": {
+     "1": 5805,
+     "13": 134,
+     "14": 3,
+     "15": 106,
+     "16": 62,
+     "2": 2889,
+     "3": 287,
+     "36": 417,
+     "4": 3527,
+     "5": 82,
+     "6": 375,
+     "8": 87,
+     "9": 711
+    },
+    "overall_accuracy": 0.539316534345875,
+    "macro_f1_present": 0.2547883661013239,
+    "macro_f1_all_13_classes": 0.2547883661013239,
+    "weighted_f1": 0.5532459255188732,
+    "mIoU": 0.17204258198793493
+   },
+   {
+    "fold": 4,
+    "train_field_count": 4392,
+    "test_field_count": 1097,
+    "train_pixel_count": 56966,
+    "test_pixel_count": 13915,
+    "per_class_support_all_13": {
+     "1": 5701,
+     "13": 217,
+     "14": 13,
+     "15": 56,
+     "16": 47,
+     "2": 2546,
+     "3": 221,
+     "36": 349,
+     "4": 3301,
+     "5": 36,
+     "6": 518,
+     "8": 117,
+     "9": 793
+    },
+    "overall_accuracy": 0.5591088753144089,
+    "macro_f1_present": 0.2649433186202197,
+    "macro_f1_all_13_classes": 0.2649433186202197,
+    "weighted_f1": 0.5724262201178517,
+    "mIoU": 0.18468610556743
+   }
+  ]
+ },
+ "snapshot": {
+  "kind": "trimmed committed copy of a pipeline report",
+  "source_report": "D:\\AgriFM-assets\\evaluations\\phase3-cv-reduced-v2\\agrifieldnet_spectral_rf_report.json",
+  "source_report_sha256": "479fc6ddda540b7d4063cf911fe0ef2619483dc17fb2f53a97d5ce0572e8a498",
+  "note": "Values copied verbatim; per-field lists, confusion matrices and prediction artifacts are only in the source."
+ }
+}

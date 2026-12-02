@@ -4,9 +4,10 @@
 
 | Test category | Discovered | Passed | Failed | Skipped | Status |
 |---|---:|---:|---:|---:|---|
-| Python unittest discovery | 54 | 53 | 0 | 1 | Passed |
-| API script (`npm.cmd run test:api`) | 54 | 53 | 0 | 1 | Passed; runs the same Python discovery suite |
-| Browser/UI (`npm.cmd run test:ui`) | 14 | 14 | 0 | 0 | Passed |
+| pytest (`python -m pytest -q`, 2026-12-03) | 72 | 71 | 0 | 1 | Passed |
+| API script (`npm.cmd run test:api`, unittest discovery, 2026-12-03) | 68 | 67 | 0 | 1 | Passed |
+| Browser/UI (`npm.cmd run test:ui`, 2026-12-03) | 18 | 18 | 0 | 0 | Passed (production build) |
+| AgriFieldNet frozen-encoder linear probe | — | — | 0 | — | Completed; run `b80445c0-14cb-4b6d-ab64-9f63fae8989d`, 13-class benchmark scope only |
 | Production build (`npm.cmd run build`) | — | — | 0 | — | Passed |
 | AgriFieldNet smoke benchmark | — | — | 0 | — | Completed; smoke-test scope only |
 | AgriFieldNet spatial-block mechanism dry run | — | — | 0 | — | Audited; no leakage detected |

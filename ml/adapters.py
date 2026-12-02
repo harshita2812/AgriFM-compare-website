@@ -128,6 +128,10 @@ _MODEL_INPUT_SPECS = {
 }
 
 
+# Checkpoints loaded by ml/pipeline/frozen_encoders.py for the AgriFieldNet 13-class probe only.
+PROBE_LOADED_CHECKPOINTS = {"prithvi-300m", "resnet50-a1-in1k"}
+
+
 def _pinned_model_records() -> list[dict[str, Any]]:
     lock_path = Path(__file__).resolve().parents[1] / "assets.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -177,7 +181,13 @@ def _pinned_model_records() -> list[dict[str, Any]]:
             "adaptation_strategy": spec["adaptation_strategy"],
             "status": "BLOCKED",
             "blocking_reasons": [
-                "No model-specific adapter has loaded this checkpoint and verified preprocessing or probability output.",
+                (
+                    "Checkpoint loaded (runtime SHA-256, strict keys) only as a frozen encoder for the separate "
+                    "AgriFieldNet 13-class linear probe (ml/pipeline/frozen_encoders.py); no six-class adapter, "
+                    "segmentation head, or probability output is verified."
+                    if checkpoint_id in PROBE_LOADED_CHECKPOINTS
+                    else "No model-specific adapter has loaded this checkpoint and verified preprocessing or probability output."
+                ),
                 "No task-compatible labeled training set or validated six-class segmentation head is available.",
             ],
         })

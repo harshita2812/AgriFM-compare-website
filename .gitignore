@@ -24,3 +24,10 @@ data/**/*.tiff
 data/**/*.jp2
 data/**/*.SAFE/
 data/**/*.zip
+
+# Local test databases and leftover temp test directories (never commit databases)
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+agrifm-*-test-*/
+pytest-cache-files-*/

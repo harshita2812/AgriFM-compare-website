@@ -1,5 +1,39 @@
 # Latest Available AgriFieldNet Run
 
+## Completed frozen-encoder linear-probe comparison (2026-12-02)
+
+- Probe run ID: `b80445c0-14cb-4b6d-ab64-9f63fae8989d`
+- Status: **FROZEN_ENCODER_LINEAR_PROBE** on the separate 13-class AgriFieldNet benchmark. This is not the approved six-class, five-region study and not spatial generalisation.
+- Command:
+  `python -m ml.pipeline.run_frozen_probe_comparison --dataset-root D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0 --asset-root D:\AgriFM-assets --output-dir D:\AgriFM-assets\evaluations\phase4-frozen-probe --reference-report D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\agrifieldnet_spectral_rf_report.json --max-iter 1000`
+- Sample and folds: the same 70,881 pixels from 5,489 fields and the same five grouped field-ID folds (seed 42) as RF run `d998d050…`. `sample_identity_with_reference.matches = true`: pixel count, field count, and every fold's test pixels and test field IDs are equal.
+- Head: StandardScaler + multinomial LogisticRegression (C = 1.0, fixed, lbfgs, `max_iter=1000`), fitted on training folds only. All 15 encoder-fold fits converged (Prithvi 510–573 iterations).
+- Encoders: frozen, with a runtime SHA-256 check and strict key loading.
+  - ResNet-50 uses `layer3` and RGB = B04/B03/B02.
+  - Prithvi-EO-2.0-300M uses its final encoder norm on bands B02/B03/B04/B8A/B11/B12, one time step, resized 256→224.
+  - AgriFieldNet bands are uint8, so both encoders get label-free dataset band z-scores instead of the published reflectance normalisation (documented limitation).
+- Reports, OOF predictions and feature caches: `D:\AgriFM-assets\evaluations\phase4-frozen-probe\agrifieldnet_probe_<model>_report.json`.
+- Runtime: about 77 minutes on CPU to encode all 1,161 tiles that had sampled pixels; the probe heads took 13.3 minutes (8-core CPU, 5.9 GB RAM).
+
+The table below is output by `python scripts/summarize_benchmark.py`, read verbatim from the report files:
+
+| Model | Method | Accuracy | Macro F1 (present) | Weighted F1 | mIoU | Provenance | Run ID |
+|---|---|---:|---:|---:|---:|---|---|
+| Spectral bands (10) + Random Forest | random forest on 10 spectral bands | 0.562 ± 0.015 [0.551, 0.573] | 0.266 ± 0.008 [0.257, 0.278] | 0.575 ± 0.014 [0.563, 0.586] | 0.184 ± 0.008 [0.178, 0.193] | verified | `d998d050-20f4-4a42-8c8b-48b7890b3b82` |
+| Spectral bands (10) + linear head | linear probe (no encoder) | 0.585 ± 0.010 [0.571, 0.599] | 0.180 ± 0.003 [0.175, 0.185] | 0.519 ± 0.009 [0.503, 0.535] | 0.133 ± 0.004 [0.129, 0.138] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| ResNet-50 ImageNet (frozen) + linear head | frozen encoder + linear probe | 0.520 ± 0.009 [0.506, 0.533] | 0.256 ± 0.016 [0.240, 0.279] | 0.516 ± 0.011 [0.501, 0.529] | 0.170 ± 0.009 [0.159, 0.185] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| Prithvi-EO-2.0-300M (frozen) + linear head | frozen encoder + linear probe | 0.557 ± 0.007 [0.544, 0.572] | 0.271 ± 0.012 [0.254, 0.290] | 0.555 ± 0.007 [0.540, 0.569] | 0.185 ± 0.009 [0.172, 0.196] | verified | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| SatMAE ViT-Base | frozen encoder + linear probe | Blocked | Blocked | Blocked | Blocked | not run | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+| CROMA base | frozen encoder + linear probe | Blocked | Blocked | Blocked | Blocked | not run | `b80445c0-14cb-4b6d-ab64-9f63fae8989d` |
+
+Cells: mean ± sample SD over 5 grouped field-ID folds [field-ID cluster bootstrap 95% CI, 1,000 resamples]. CPU encoder time per 256×256 tile (batch 1): ResNet-50 195.24 ms; Prithvi 2,086.13 ms.
+
+**Interpretation:** the macro-F1 intervals of the spectral RF, ResNet-50 and Prithvi overlap, so no winner is claimed.
+
+**SatMAE and CROMA:** blocked. No adapter was implemented in the timebox, and CROMA's radar branch has no Sentinel-1 input in AgriFieldNet.
+
+**Superseded preliminary run:** run `db3483c5-7be2-46de-91e1-e47657e20f08` used `max_iter=300`, and the Prithvi head did not converge in any fold. It is archived under `phase4-frozen-probe\archive-maxiter300-db3483c5\` and is not served by the API.
+
 ## Completed scaled all-tile grouped cross-validation
 
 - Run ID: `78b3b2c8-16bb-462a-83f5-19992881fb09`

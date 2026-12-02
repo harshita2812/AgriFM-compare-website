@@ -596,18 +596,36 @@ def get_dashboard() -> dict[str, Any]:
     }
 
 
+OWNER_DECISIONS = [
+    {"id": "aoi-punjab", "title": "AOI boundary source for Punjab", "recommended_default": "Authoritative government/published administrative boundary with recorded source and version.", "unblocks": "Punjab imagery, label intersection, spatial blocks, leave-one-region-out fold."},
+    {"id": "aoi-western-up", "title": "AOI boundary source for Western Uttar Pradesh", "recommended_default": "Supervisor-approved district set or polygon (not inferred from Delhi/NCR or a centre point).", "unblocks": "Western-UP imagery, labels, AOI, and regional test fold."},
+    {"id": "aoi-maharashtra", "title": "AOI boundary source for Maharashtra", "recommended_default": "Approved districts or a published polygon with explicit provenance.", "unblocks": "Study coverage and imagery alignment."},
+    {"id": "aoi-karnataka", "title": "AOI boundary source for Karnataka", "recommended_default": "Approved districts or a published polygon with explicit provenance.", "unblocks": "Study coverage and imagery alignment."},
+    {"id": "aoi-bihar", "title": "AOI boundary source for Bihar", "recommended_default": "Approved districts or a published polygon with explicit provenance.", "unblocks": "Study coverage and imagery alignment."},
+    {"id": "cotton", "title": "Cotton handling", "recommended_default": "Obtain licensed, independent Cotton ground truth before adding Cotton.", "unblocks": "Six-class target and any model head."},
+    {"id": "class-schema", "title": "Target class schema", "recommended_default": "Retain Wheat/Rice/Cotton/Sugarcane/Maize/other until compatible data is identified.", "unblocks": "Label mapping, metrics, and model output mapping."},
+    {"id": "label-source", "title": "Label source", "recommended_default": "Independently collected, licensed, spatially assigned ground truth (not model-derived land-cover maps).", "unblocks": "Real six-class ground truth and five-region evaluation."},
+]
+SIX_CLASS_FUTURE_COMMAND = (
+    "python -m ml.pipeline.research_evaluation D:\\AgriFM-assets\\study\\six_class_manifest.json "
+    "--output D:\\AgriFM-assets\\evaluations\\six-class\\preflight.json"
+    "   # fails closed (exit 2) until all eight decisions are recorded in the manifest; "
+    "the six-class training/evaluation runner itself is future work"
+)
+
+
 @router.get("/api/methodology")
 def get_methodology() -> dict[str, Any]:
     return {
         "is_demo": True,
         "metrics": [
-            {"name": "Per-class IoU and mIoU", "unit": "%", "description": "Overlap for each of the five crop classes and other, with mean IoU proposed for the approved segmentation task; not currently calculated or used to rank models."},
-            {"name": "Per-class F1 and macro F1", "unit": "%", "description": "Harmonic mean of precision and recall for each class and their macro average; proposed, but not currently calculated or used to rank models."},
-            {"name": "Overall accuracy", "unit": "%", "description": "Fraction of correctly classified pixels across the evaluation sample; proposed, but not currently calculated."},
-            {"name": "Bootstrap confidence intervals", "unit": "95% CI", "description": "Planned 1,000-resample spatial-block bootstrap intervals; not calculated until verified held-out data are available."},
+            {"name": "Per-class IoU and mIoU", "unit": "%", "description": "Overlap per class and mean IoU. Calculated for the AgriFieldNet 13-class benchmark; not yet calculated for the approved six-class task."},
+            {"name": "Per-class F1 and macro F1", "unit": "%", "description": "Per-class F1, present-class macro F1, all-13-class macro F1, and weighted F1. Calculated for the AgriFieldNet 13-class benchmark; not yet calculated for the six-class task."},
+            {"name": "Overall accuracy", "unit": "%", "description": "Fraction of correctly classified sampled pixels. Calculated for the AgriFieldNet 13-class benchmark only."},
+            {"name": "Bootstrap confidence intervals", "unit": "95% CI", "description": "AgriFieldNet benchmark: 1,000-resample field-ID cluster bootstrap on out-of-fold predictions. Six-class study: spatial-block bootstrap planned, not calculated."},
             {"name": "Compute cost", "unit": "parameters, FLOPs, seconds/hectare", "description": "Planned measured resource cost under the documented CPU runtime; no measurements are currently available."},
             {"name": "Cohen's kappa", "unit": "0–1", "description": "Chance-corrected agreement between predictions and reference labels."},
-            {"name": "Inference time", "unit": "ms / tile", "description": "Report only after measuring with documented hardware, batch size, and runtime conditions."},
+            {"name": "Inference time", "unit": "ms / tile", "description": "Measured CPU encoder time per 256×256 tile for the AgriFieldNet probe (batch 1, documented hardware); not a deployment benchmark."},
         ],
         "protocol": [
             "Choose a region, crop, season, dataset, and at least two candidate models.",
@@ -615,7 +633,10 @@ def get_methodology() -> dict[str, Any]:
             "The approved task is six-class semantic segmentation: Wheat, Rice, Cotton, Sugarcane, Maize, and other.",
             "The proposed split is leave-one-region-out with spatial-block cross-validation; block assignments and AOIs are not yet available.",
             "The CPU-friendly default is a frozen encoder with a lightweight segmentation head, using shared seed 42.",
-            "This prototype does not execute model inference; performance metrics remain unevaluated until Phase-II.",
+            "The web interface does not execute inference. The AgriFieldNet 13-class benchmark (spectral RF, frozen ResNet-50 and Prithvi linear probes) was run offline by the pipeline; six-class metrics remain unevaluated until Phase-II.",
             "For a publishable result, calculate metrics on a documented, held-out, ground-truth-labelled dataset.",
         ],
+        "owner_decisions": OWNER_DECISIONS,
+        "future_command": SIX_CLASS_FUTURE_COMMAND,
+        "future_work_status": "BLOCKED_ON_OWNER_DECISIONS",
     }

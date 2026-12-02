@@ -450,9 +450,14 @@ def sample_pixels(
     seed: int,
     max_pixels_per_field: int | None = None,
     progress_callback: Any = None,
+    location_sink: dict[str, np.ndarray] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict[str, Any], dict[str, dict[str, Any]]]:
+    """Sample labeled pixels. When ``location_sink`` is a dict it receives aligned
+    ``rows``/``cols`` arrays (tile pixel coordinates); sampling itself is unchanged."""
     rng = np.random.default_rng(seed)
     features = []
+    pixel_rows: list[np.ndarray] = []
+    pixel_cols: list[np.ndarray] = []
     labels = []
     field_ids = []
     tile_counts: dict[str, int] = {}
@@ -521,6 +526,8 @@ def sample_pixels(
         take = min(len(y), max_pixels)
         selected = rng.choice(len(y), size=take, replace=False)
         features.append(x[selected])
+        pixel_rows.append(rows[selected])
+        pixel_cols.append(columns[selected])
         labels.append(y[selected])
         field_ids.append(f[selected])
         tile_ids.extend([tile["tile_id"]] * int(take))
@@ -558,6 +565,9 @@ def sample_pixels(
     labels_array = labels_array[selected_indices]
     field_ids_array = field_ids_array[selected_indices]
     tile_ids_array = tile_ids_array[selected_indices]
+    if location_sink is not None:
+        location_sink["rows"] = np.concatenate(pixel_rows)[selected_indices].astype(np.int32)
+        location_sink["cols"] = np.concatenate(pixel_cols)[selected_indices].astype(np.int32)
     selected_tile_counts: dict[str, int] = {}
     for tile_id in tile_ids_array.tolist():
         selected_tile_counts[tile_id] = selected_tile_counts.get(tile_id, 0) + 1

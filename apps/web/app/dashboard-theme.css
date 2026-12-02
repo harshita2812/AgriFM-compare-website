@@ -1269,3 +1269,5 @@ body, .af-shell, .af-shell .main-panel { background: var(--af-bg); color: var(--
 .af-scope { color: #4b5563; }
 .af-scope strong { color: #7a4f00; }
 .unmeasured-chart.measured-pointer { color: #7a4f00; }
+.evaluation-done { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; margin: 14px 0; border-radius: 10px; background: #ecf7f0; border: 1px solid #c7e6d3; color: #1d5c3a; font-size: 13.5px; line-height: 1.5; }
+.evaluation-done strong { text-transform: uppercase; font-size: 12px; letter-spacing: .06em; color: #1b6b40; }

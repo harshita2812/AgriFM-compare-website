@@ -9,6 +9,23 @@
 | `npm run build` | Passed |
 | `npm run test:ui` | 10 passed, 4 failed. The suite ran against stale servers from an earlier session that held ports 3000/8000, so the result is not meaningful. |
 
+## Crop-schema evaluation (shown on the Compare page for saved setups)
+
+Run `986fee8a-5322-4733-96a3-7c3c45373ed4` (`ml/pipeline/run_study_schema_probe.py`). AgriFieldNet ground truth is remapped to the study crops: Wheat←1, Rice←36, Sugarcane←6, Maize←9, other←all remaining classes.
+- **Sample and folds:** the same 70,881 pixels, 5,489 fields and grouped field-ID 5-fold split (seed 42) as the probe, with the same heads.
+- **Cotton:** no labels exist, so no Cotton metric is reported.
+- **Region:** AgriFieldNet covers UP, Rajasthan, Odisha and Bihar, so values are not region-specific.
+- **Reports:** `D:\AgriFM-assets\evaluations\phase5-study-schema\`, with committed copies in `reports/evaluation/snapshots/phase5-study-schema/`.
+
+| Model | Accuracy | Kappa | Wheat F1 [95% CI] | Rice F1 | Sugarcane F1 | Maize F1 | Macro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Spectral RF | 0.673 | 0.444 | 0.689 [0.676, 0.702] | 0.251 [0.185, 0.324] | 0.112 [0.087, 0.139] | 0.716 [0.682, 0.750] | 0.492 |
+| Spectral linear | 0.607 | 0.321 | 0.600 [0.583, 0.615] | 0.009 [0.000, 0.023] | 0.001 [0.000, 0.003] | 0.724 [0.685, 0.759] | 0.393 |
+| ResNet-50 | 0.604 | 0.344 | 0.604 [0.583, 0.620] | 0.514 [0.427, 0.591] | 0.185 [0.137, 0.236] | 0.558 [0.507, 0.606] | 0.501 |
+| Prithvi-EO-2.0 | 0.645 | 0.412 | 0.651 [0.633, 0.667] | 0.510 [0.421, 0.587] | 0.203 [0.147, 0.255] | 0.608 [0.559, 0.653] | 0.531 |
+
+SatMAE and CROMA: not run (no adapter). On the Compare page, F1 and IoU for the selected crop are shown as percentages.
+
 ## Evaluation-day verification (2026-12-03, final)
 
 | Check | Result |

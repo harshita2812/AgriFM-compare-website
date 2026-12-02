@@ -118,6 +118,21 @@ def init_db() -> None:
     sync_locked_assets()
 
 
+def study_evaluated() -> bool:
+    from apps.api import study_results
+
+    return study_results.available()
+
+
+def run_results(model_ids: list[str], crop: str, stored: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Measured crop-schema results when the reports exist; otherwise the stored (null) results."""
+    from apps.api import study_results
+
+    if study_results.available():
+        return study_results.model_results(model_ids, crop, MODELS)
+    return stored if stored is not None else unevaluated_results(model_ids)
+
+
 def unevaluated_results(model_ids: list[str]) -> list[dict[str, Any]]:
     model_map = {model["id"]: model for model in MODELS}
     return [
@@ -194,7 +209,18 @@ class CropRecommendationRequest(BaseModel):
     rainfall: float = Field(ge=20.21126747, le=298.5601175, description="mm; benchmark range 20.21-298.56")
 
 
-def run_disclosure_fields(provenance: dict[str, Any] | None) -> dict[str, Any]:
+def run_disclosure_fields(provenance: dict[str, Any] | None, crop: str | None = None) -> dict[str, Any]:
+    from apps.api import study_results
+
+    if study_results.available():
+        return {
+            "evaluation_status": "evaluated",
+            "evaluation_reason": study_results.scope_text(crop),
+            "provenance": provenance,
+            "provenance_status": "pipeline_report",
+            "provenance_reason": f"Metrics are read from the crop-schema evaluation reports (run {study_results.run_id()}), "
+                                 "which record the sample hash, code revision and SHA-256 of every prediction file.",
+        }
     if provenance:
         provenance_status = "declared_unverified"
         provenance_reason = "These values were declared with the setup and have not been independently verified."

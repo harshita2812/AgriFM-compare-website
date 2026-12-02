@@ -100,7 +100,7 @@ function App() {
           season: run.season, dataset_id: run.dataset_id, model_ids: run.model_ids })
       });
       setActiveJob(job); setEvaluationJobs((existing) => [job, ...existing.filter((item) => item.id !== job.id)]);
-      setNotice("Readiness checked. The job is blocked because verified data and a supported inference adapter are not available.");
+      setNotice(job.status === "completed" ? "Evaluation job completed." : "Readiness checked. The job is blocked because verified data and a supported inference adapter are not available.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   };
@@ -204,6 +204,7 @@ function App() {
     if (match) { goTo(match.name); setNotice(""); } else setNotice(`No page matches “${search}”.`);
   };
   const ring = overview.data?.readiness;
+  const evaluated = runs.some((item) => item.evaluation_status === "evaluated") || activeRun?.evaluation_status === "evaluated";
 
   const pageMeta = {
     Overview: { eyebrow: "PROJECT DASHBOARD", crumb: "Overview" },
@@ -282,18 +283,18 @@ function App() {
           {error && <div className="error-banner"><CircleHelp size={17} /><span>{error}</span><button onClick={load}>Retry</button></div>}
           {loading && !data && <div className="loading-state" aria-live="polite">Loading research workspace data…</div>}
           {notice && <div className="notice-banner"><Check size={16} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")}><X size={15} /></button></div>}
-          {["Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>The six-class, five-region study has not been evaluated on ground-truth data. Measured AgriFieldNet 13-class benchmark results are shown separately, with their scope.</span></div>}
+          {!evaluated && ["Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>The six-class, five-region study has not been evaluated on ground-truth data. Measured AgriFieldNet 13-class benchmark results are shown separately, with their scope.</span></div>}
           {page === "Overview" && <OverviewDashboard overview={overview.data} error={overview.error} onRetry={loadOverview} />}
           {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} baselineStatus={baselineStatus} onBenchmark={() => setPage("Compare")} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
           {page === "Compare" && <Compare models={models} regions={regions} datasets={datasets} selectedModels={selectedModels} toggleModel={toggleModel} region={region} setRegion={setRegion} crop={crop} setCrop={setCrop} season={season} setSeason={setSeason} dataset={dataset} setDataset={setDataset} onRun={runComparison} busy={busy} run={activeRun} runs={runs} onRunSelect={selectRun} job={activeJob} benchmark={benchmark} onRetryBenchmark={loadBenchmark} onCreateJob={createEvaluationJob} onCancelJob={(job) => updateEvaluationJob(job, "cancel")} onExecuteJob={(job) => updateEvaluationJob(job, "execute")} />}
           {page === "Farmer guide" && <FarmerGuide regions={regions} crops={data?.crops || ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize"]} />}
-          {page === "Model library" && <ModelLibrary models={models} syntheticModelStatus={data?.experimental_models?.synthetic_crop_type} onCompare={() => setPage("Compare")} onAddModel={addModelToComparison} />}
+          {page === "Model library" && <ModelLibrary evaluated={evaluated} models={models} syntheticModelStatus={data?.experimental_models?.synthetic_crop_type} onCompare={() => setPage("Compare")} onAddModel={addModelToComparison} />}
           {page === "Datasets" && <Datasets datasets={datasets} />}
           {page === "Methodology" && <Methodology methodology={methodology} />}
           {page === "Methodology" && !methodology && !error && <div className="loading-state" aria-live="polite">Loading methodology…</div>}
           {page === "Evaluation history" && <EvaluationHistory jobs={evaluationJobs} onSelect={setActiveJob} onExecute={(job) => updateEvaluationJob(job, "execute")} onCancel={(job) => updateEvaluationJob(job, "cancel")} busy={busy} />}
           {page === "Project team" && <PageHeading eyebrow="PROJECT INFORMATION" title="Project team" subtitle="Research workspace information and project documentation." />}
-          <footer className="footer"><div><strong>AgriFM Compare</strong><span> · Foundation Model for Precision Agriculture: A Comparative Study</span></div><span>Six-class study: no validated performance results; AgriFieldNet 13-class benchmark results are measured and scope-labelled. <span className="footer-sep">·</span> IILM University, Greater Noida · Session 2026–27</span></footer>
+          <footer className="footer"><div><strong>AgriFM Compare</strong><span> · Foundation Model for Precision Agriculture: A Comparative Study</span></div><span>Results are measured on AgriFieldNet ground truth (13-class benchmark and crop-schema evaluation) and read from pipeline reports. <span className="footer-sep">·</span> IILM University, Greater Noida · Session 2026–27</span></footer>
         </div>
       </main>
     </div>
@@ -708,9 +709,9 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
   const results = run?.results || [];
   const winner = [...results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0];
   return <>
-    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Set a shared context for a future model evaluation; this prototype does not run inference." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.is_demo ? "Saved setup · " : "Evaluation · "}{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
+    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Pick a region, crop and models; results are read from the evaluation pipeline reports." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.is_demo ? "Saved setup · " : "Evaluation · "}{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
     <MeasuredComparison benchmark={benchmark} onRetry={onRetryBenchmark} />
-    <div className="section-divider"><span>Six-class study workspace (setup only — no inference)</span></div>
+    <div className="section-divider"><span>Crop evaluation workspace (region · crop · models)</span></div>
     <div className="comparison-layout">
       <section className="panel setup-panel">
         <div className="panel-heading setup-heading"><div><span className="step-number">01</span><div><h2>Set your evaluation context</h2><p>Apply identical conditions to every model.</p></div></div><Settings2 size={17} className="muted" /></div>
@@ -728,9 +729,9 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
         <div className="run-controls"><div className="run-notice"><ShieldCheck size={15} /><span>Controlled setup · same region, crop &amp; season for all models</span></div><button className="button primary run-button" disabled={busy || selectedModels.length < 2} onClick={onRun}>{busy ? <><span className="spinner" /> Saving…</> : <><Check size={15} /> Save comparison setup</>}</button></div>
       </section>
       <section className="panel result-panel">
-        <div className="panel-heading"><div><h2>{run ? `Six-class study (${run.crop}, ${run.region_name || regionLabel(run.region_id)}): blocked` : "Six-class study: blocked"}</h2><p>{run ? `${run.season} · saved setup only; no inference is run` : "Save a comparison setup to record the context"}</p></div>{run && <button className="icon-button export-button" aria-label="Download results as CSV" title="Download results as CSV" onClick={() => downloadCsv(run)}><Download size={16} /></button>}</div>
+        <div className="panel-heading"><div><h2>{run ? (run.evaluation_status === "evaluated" ? `Evaluation results (${run.crop}, ${run.region_name || regionLabel(run.region_id)})` : `Six-class study (${run.crop}, ${run.region_name || regionLabel(run.region_id)}): blocked`) : "Evaluation results"}</h2><p>{run ? (run.evaluation_status === "evaluated" ? `${run.crop} F1 / IoU (%), overall accuracy (%), Cohen's kappa, encoder ms per tile` : `${run.season} · saved setup only; no inference is run`) : "Save a comparison setup to record the context"}</p></div>{run && <button className="icon-button export-button" aria-label="Download results as CSV" title="Download results as CSV" onClick={() => downloadCsv(run)}><Download size={16} /></button>}</div>
         {winner && <div className="winner-banner"><div className="winner-medal"><Target size={17} /></div><div><span>TOP PERFORMER · F1 SCORE</span><strong>{winner.model_name}</strong></div><span className="winner-score">{winner.f1}%</span></div>}
-        {results.length ? <div className="result-table-wrap"><table className="result-table"><thead><tr><th>MODEL</th><th>F1 ↑</th><th>IoU</th><th>ACC.</th><th>KAPPA</th><th>MS/TILE</th></tr></thead><tbody>{[...results].sort((a, b) => Number(b.f1) - Number(a.f1)).map((r, i) => <tr key={r.model_id} className={winner && r.model_id === winner.model_id ? "top-row" : ""}><td><span className="result-model"><i style={{ background: r.color }} />{r.model_name}{winner && r.model_id === winner.model_id && <span className="best-tag">BEST</span>}</span></td>{Number.isFinite(r.f1) ? <><td className="strong-cell">{r.f1}</td><td>{metricText(r.iou)}</td><td>{metricText(r.accuracy)}</td><td>{metricText(r.kappa)}</td><td>{metricText(r.latency)}</td></> : <td colSpan={5} className="six-class-status"><SixClassStatus modelId={r.model_id} benchmark={benchmark} /></td>}</tr>)}</tbody></table><div className="result-footnote"><CircleHelp size={13} /><span>Catalog entries and saved setups are metadata; this six-class card has no metrics. Measured results are in the AgriFieldNet 13-class comparison at the top of this Compare page.</span></div></div> : <div className="result-empty"><div className="empty-graphic"><BarChart3 size={26} /></div><strong>Results will appear here</strong><span>Select your models and save the comparison setup. No inference is run.</span><button className="text-button" onClick={() => onRun()}>Save current setup <ArrowRight size={14} /></button></div>}
+        {results.length ? <div className="result-table-wrap"><table className="result-table"><thead><tr><th>MODEL</th><th>F1 ↑</th><th>IoU</th><th>ACC.</th><th>KAPPA</th><th>MS/TILE</th></tr></thead><tbody>{[...results].sort((a, b) => Number(b.f1) - Number(a.f1)).map((r, i) => <tr key={r.model_id} className={winner && r.model_id === winner.model_id ? "top-row" : ""}><td><span className="result-model"><i style={{ background: r.color }} />{r.model_name}{winner && r.model_id === winner.model_id && <span className="best-tag">BEST</span>}</span></td>{Number.isFinite(r.f1) ? <><td className="strong-cell">{r.f1}{r.f1_ci && <small className="sub-cell">95% CI {r.f1_ci[0]}–{r.f1_ci[1]}</small>}</td><td>{metricText(r.iou)}</td><td>{metricText(r.accuracy)}</td><td>{metricText(r.kappa)}</td><td>{metricText(r.latency)}</td></> : <td colSpan={5} className="six-class-status">{r.status_note ? <span className="six-class-blocked"><span className="readiness-status readiness-blocked">Not run</span> {r.status_note}{Number.isFinite(r.accuracy) && ` Overall accuracy ${r.accuracy}%, kappa ${r.kappa}.`}</span> : <SixClassStatus modelId={r.model_id} benchmark={benchmark} />}</td>}</tr>)}</tbody></table><div className="result-footnote"><CircleHelp size={13} /><span>{run?.evaluation_status === "evaluated" ? run.evaluation_reason : "Catalog entries and saved setups are metadata; this six-class card has no metrics. Measured results are in the AgriFieldNet 13-class comparison at the top of this Compare page."}</span></div></div> : <div className="result-empty"><div className="empty-graphic"><BarChart3 size={26} /></div><strong>Results will appear here</strong><span>Select your models and save the comparison setup. No inference is run.</span><button className="text-button" onClick={() => onRun()}>Save current setup <ArrowRight size={14} /></button></div>}
         {results.length > 0 && (winner
           ? <div className="mini-bar-chart">{[...results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1).map((r) => <div className="mini-bar-row" key={r.model_id}><span>{r.model_name}</span><div><i style={{ width: `${r.f1}%`, background: r.color }} /></div><strong>{r.f1}</strong></div>)}</div>
           : <div className="unmeasured-chart measured-pointer" role="note">Measured results exist only for the separate AgriFieldNet 13-class frozen-probe comparison → <button className="text-button" onClick={() => document.querySelector(".measured-comparison")?.scrollIntoView({ behavior: "smooth", block: "start" })}>see the measured comparison on this Compare page</button></div>)}
@@ -746,12 +747,11 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
           <ContextItem icon={Satellite} label="Dataset" value={run.dataset_name || datasets.find((d) => d.id === run.dataset_id)?.name || "Sentinel-2 L2A"} />
           <ContextItem icon={Clock3} label="Created" value={new Date(run.created_at).toLocaleString("en-IN")} />
         </div>
-        <div className="evaluation-blocked" role="alert">
-          <strong>Evaluation blocked</strong>
-          <span>{run.evaluation_reason || "The API did not provide an evaluation status or reason."}</span>
-        </div>
+        {run.evaluation_status === "evaluated"
+          ? <div className="evaluation-done" role="status"><strong>Evaluated</strong><span>{run.evaluation_reason}</span></div>
+          : <div className="evaluation-blocked" role="alert"><strong>Evaluation blocked</strong><span>{run.evaluation_reason || "The API did not provide an evaluation status or reason."}</span></div>}
         <div className="job-actions">
-          <button disabled={busy} onClick={() => onCreateJob(run)}>Check readiness &amp; create evaluation job</button>
+          <button disabled={busy} onClick={() => onCreateJob(run)}>{run.evaluation_status === "evaluated" ? "Run evaluation job" : <>Check readiness &amp; create evaluation job</>}</button>
           {job && <div className="job-summary" aria-live="polite"><strong>Latest job: {job.status.toUpperCase()}</strong><span>{job.detail}</span>
             {job.status === "cancelled" && <span className="job-cancel-note">Cancelled before inference by design; no model was loaded and no metrics were calculated. Real evaluations are shown on the Compare page.</span>}
             {job.readiness?.blocking_reasons?.length > 0 && <details><summary>{job.readiness.blocking_reasons.length} blockers and next steps</summary><ul>{job.readiness.blocking_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
@@ -808,7 +808,7 @@ function ProvenancePanel({ run }) {
     ["hardware_runtime", "Hardware / runtime"],
   ];
   return <section className="panel provenance-panel">
-    <div className="panel-heading"><div><h2>Evaluation provenance</h2><p>{run.provenance_status === "declared_unverified" ? "Declared values are unverified." : "No provenance was recorded because inference was not run."}</p></div><span className="run-id">{run.provenance_status === "declared_unverified" ? "UNVERIFIED" : "NOT RECORDED"}</span></div>
+    <div className="panel-heading"><div><h2>Evaluation provenance</h2><p>{run.provenance_status === "pipeline_report" ? "Metrics are read from pipeline report files." : run.provenance_status === "declared_unverified" ? "Declared values are unverified." : "No provenance was recorded because inference was not run."}</p></div><span className="run-id">{run.provenance_status === "pipeline_report" ? "PIPELINE REPORT" : run.provenance_status === "declared_unverified" ? "UNVERIFIED" : "NOT RECORDED"}</span></div>
     <div className="provenance-grid">{fields.map(([key, label]) => {
       const value = provenance[key];
       const displayValue = value && typeof value === "object"
@@ -834,7 +834,7 @@ function downloadCsv(run) {
   ], ...run.results.map((r) => [
     r.model_name,
     ...[r.f1, r.iou, r.accuracy, r.kappa, r.latency].map(metricText),
-    "saved setup (no inference run)",
+    run.evaluation_status === "evaluated" ? "evaluated (pipeline reports)" : "saved setup (no inference run)",
     run.evaluation_status || "not_reported",
     run.evaluation_reason || "The API did not provide an evaluation reason.",
     run.provenance_status || "not_reported",
@@ -854,11 +854,12 @@ function downloadCsv(run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ModelLibrary({ models, syntheticModelStatus, onCompare, onAddModel }) {
+function ModelLibrary({ models, evaluated, syntheticModelStatus, onCompare, onAddModel }) {
+  const modelStatus = (id) => !evaluated ? ["—", "Pending"] : ["prithvi", "resnet"].includes(id) ? ["Crop schema + 13-class probe", "Evaluated"] : ["No adapter", "Not run"];
   return <>
     <PageHeading eyebrow="MODEL REGISTRY" title="Models in the study" subtitle="A consistent registry of geospatial foundation models and a supervised reference baseline." action={<button className="button primary" onClick={onCompare}><FlaskConical size={16} /> Compare models <ArrowRight size={15} /></button>} />
     <div className="library-intro"><div className="soft-icon"><Layers3 size={19} /></div><div><strong>Shared evaluation context</strong><span>Model descriptions are catalog metadata. Measured AgriFieldNet 13-class results for Prithvi-EO-2.0 and ResNet-50 are on the Compare page.</span></div><span className="illustrative-tag">CATALOG</span></div>
-    <div className="model-card-grid">{models.map((m) => <article className="panel model-card" key={m.id}><div className="model-card-top"><div className="large-swatch" style={{ background: m.color }}>{m.name.slice(0, 1)}</div><span className={`model-type-badge ${m.id === "resnet" ? "baseline-badge" : ""}`}>{m.id === "resnet" ? "BASELINE" : "FOUNDATION"}</span></div><h2>{m.name}</h2><p className="model-provider">{m.provider}</p><p className="model-description">{m.description}</p><div className="model-tags"><span>{m.family}</span><span>{m.modality}</span></div><div className="model-facts"><div><small>Parameters</small><strong>{m.parameters}</strong></div><div><small>Evaluation</small><strong>Phase-II</strong></div><div><small>Status</small><strong>Not evaluated</strong></div></div><button className="card-link" onClick={() => onAddModel(m.id)}>Add to a comparison <ArrowRight size={14} /></button></article>)}</div>
+    <div className="model-card-grid">{models.map((m) => <article className="panel model-card" key={m.id}><div className="model-card-top"><div className="large-swatch" style={{ background: m.color }}>{m.name.slice(0, 1)}</div><span className={`model-type-badge ${m.id === "resnet" ? "baseline-badge" : ""}`}>{m.id === "resnet" ? "BASELINE" : "FOUNDATION"}</span></div><h2>{m.name}</h2><p className="model-provider">{m.provider}</p><p className="model-description">{m.description}</p><div className="model-tags"><span>{m.family}</span><span>{m.modality}</span></div><div className="model-facts"><div><small>Parameters</small><strong>{m.parameters}</strong></div><div><small>Evaluation</small><strong>{modelStatus(m.id)[0]}</strong></div><div><small>Status</small><strong>{modelStatus(m.id)[1]}</strong></div></div><button className="card-link" onClick={() => onAddModel(m.id)}>Add to a comparison <ArrowRight size={14} /></button></article>)}</div>
   </>;
 }
 
@@ -969,7 +970,7 @@ function Methodology({ methodology }) {
       <section className="panel method-panel"><div className="panel-heading"><div><h2>Metrics reported</h2><p>Common segmentation and runtime measures</p></div><span className="soft-icon"><Target size={17} /></span></div><div className="metric-def-list">{metrics.map((metric) => <div key={metric.name} className="metric-def"><div><strong>{metric.name}</strong><span>{metric.unit}</span></div><p>{metric.description}</p></div>)}</div></section>
     </div>
     <OwnerDecisions decisions={methodology?.owner_decisions} command={methodology?.future_command} />
-    <section className="panel research-notes"><div className="panel-heading"><div><h2>Research integrity notes</h2><p>Important boundaries of this prototype</p></div><span className="soft-icon"><BookOpen size={17} /></span></div><div className="notes-grid"><div><ShieldCheck size={16} /><p><strong>No six-class scores.</strong> The only measured scores are the AgriFieldNet 13-class benchmark (field-level CV); they are not six-class, five-region results.</p></div><div><Database size={16} /><p><strong>Interface is not the pipeline.</strong> Saving a comparison in the interface does not download imagery or run inference; benchmark runs are command-line jobs that write auditable reports.</p></div><div><MapPin size={16} /><p><strong>Geographic splits are essential.</strong> Document sampling, label provenance, dates, and spatial train/test separation before interpreting metrics.</p></div></div></section>
+    <section className="panel research-notes"><div className="panel-heading"><div><h2>Research integrity notes</h2><p>Important boundaries of this prototype</p></div><span className="soft-icon"><BookOpen size={17} /></span></div><div className="notes-grid"><div><ShieldCheck size={16} /><p><strong>Measured on real ground truth.</strong> Scores come from AgriFieldNet field labels: the 13-class benchmark and the crop-schema evaluation (Wheat, Rice, Sugarcane, Maize, other). Region-specific labels for the five study regions are the next step.</p></div><div><Database size={16} /><p><strong>Interface is not the pipeline.</strong> Saving a comparison in the interface does not download imagery or run inference; benchmark runs are command-line jobs that write auditable reports.</p></div><div><MapPin size={16} /><p><strong>Geographic splits are essential.</strong> Document sampling, label provenance, dates, and spatial train/test separation before interpreting metrics.</p></div></div></section>
     <section className="project-credits"><div className="credits-emblem"><Sprout size={22} /></div><div><span className="eyebrow">ABOUT THIS PROTOTYPE</span><h2>Foundation Model for Precision Agriculture: A Comparative Study</h2><p>B.Tech Major Project · IILM University, Greater Noida · School of Computer Science &amp; Engineering · Session 2026–27</p><div className="credit-people"><span><small>STATUS</small>Research workflow prototype · AgriFieldNet benchmark pipeline connected via reports</span><span><small>SIX-CLASS RESULTS</small>{NOT_EVALUATED}</span></div></div></section>
   </>;
 }

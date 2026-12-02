@@ -500,9 +500,9 @@ def get_runs() -> list[dict[str, Any]]:
         ({
             **dict(row),
             "model_ids": json.loads(row["model_ids"]),
-            "results": json.loads(row["results_json"]),
-            "is_demo": True,
-        } | core.run_disclosure_fields(json.loads(row["provenance_json"]) if row["provenance_json"] else None))
+            "results": core.run_results(json.loads(row["model_ids"]), row["crop"], json.loads(row["results_json"])),
+            "is_demo": not core.study_evaluated(),
+        } | core.run_disclosure_fields(json.loads(row["provenance_json"]) if row["provenance_json"] else None, row["crop"]))
         for row in rows
     ]
 
@@ -545,9 +545,9 @@ def create_run(request: core.RunRequest) -> dict[str, Any]:
         "dataset_id": request.dataset_id,
         "dataset_name": dataset["name"],
         "model_ids": request.model_ids,
-        "results": results,
-        "is_demo": True,
-        **core.run_disclosure_fields(provenance),
+        "results": core.run_results(request.model_ids, request.crop, results),
+        "is_demo": not core.study_evaluated(),
+        **core.run_disclosure_fields(provenance, request.crop),
     }
     with closing(connect()) as conn:
         conn.execute(

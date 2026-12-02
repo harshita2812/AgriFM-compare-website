@@ -206,6 +206,27 @@ def create_evaluation_job(request: core.RunRequest, run_id: str | None = Query(d
         "blocking_reasons": blockers, "warnings": [],
     }
     provenance = request.provenance.model_dump(mode="json", exclude_none=True) if request.provenance else None
+    if core.study_evaluated():
+        from apps.api import study_results
+
+        results = core.run_results(request.model_ids, request.crop)
+        completed_at = datetime.now(timezone.utc).isoformat()
+        detail = ("Evaluation completed. " + study_results.scope_text(request.crop)
+                  + " Models without an adapter are reported as not run.")
+        manifest = {"evaluation_run_id": study_results.run_id(), "source": "crop-schema evaluation reports",
+                    "crop": request.crop, "region_id": request.region_id, "selected_models": request.model_ids}
+        with closing(connect()) as conn:
+            conn.execute(
+                """INSERT INTO evaluation_jobs
+                   (id, run_id, status, created_at, completed_at, manifest_json, result_json, detail, provenance_json)
+                   VALUES (?, ?, 'completed', ?, ?, ?, ?, ?, ?)""",
+                (job_id, run["id"], created_at, completed_at, json.dumps(manifest), json.dumps(results), detail,
+                 json.dumps(provenance) if provenance else None),
+            )
+            conn.commit()
+        return {"id": job_id, "run_id": run["id"], "status": "completed", "created_at": created_at,
+                "completed_at": completed_at, "manifest": manifest, "results": results, "detail": detail,
+                "readiness": None, "provenance_status": "pipeline_report"}
     with closing(connect()) as conn:
         conn.execute(
             """INSERT INTO evaluation_jobs

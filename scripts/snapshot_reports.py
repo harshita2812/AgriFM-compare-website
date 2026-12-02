@@ -23,6 +23,8 @@ SOURCES = [
     "phase3-cv-reduced-v2/agrifieldnet_spectral_rf_report.json",
     *[f"phase4-frozen-probe/agrifieldnet_probe_{model}_report.json"
       for model in ("spectral", "resnet50", "prithvi", "satmae", "croma")],
+    *[f"phase5-study-schema/study_schema_{model}_report.json"
+      for model in ("random_forest", "spectral", "resnet50", "prithvi")],
 ]
 TOP_LEVEL = (
     "run_id", "benchmark", "evaluation_status", "evaluation_label", "scope", "dataset", "dataset_license",
@@ -79,7 +81,14 @@ def main() -> None:
         target = SNAPSHOT_DIR / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         report = json.loads(source.read_text(encoding="utf-8"))
-        target.write_text(json.dumps(trim(report, source), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        if relative.startswith("phase5-study-schema/"):
+            # Crop-schema reports are already compact: copy verbatim and record the source hash.
+            snapshot = {**report, "snapshot": {"kind": "verbatim committed copy of a pipeline report",
+                                               "source_report": str(source),
+                                               "source_report_sha256": hashlib.sha256(source.read_bytes()).hexdigest()}}
+        else:
+            snapshot = trim(report, source)
+        target.write_text(json.dumps(snapshot, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"wrote {target.relative_to(ROOT)} ({target.stat().st_size} bytes)")
 
 

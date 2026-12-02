@@ -225,3 +225,13 @@ Create spatial block holdout splits at `POST /api/splits` with a dataset ID, AOI
 Evaluation readiness now lists the selected model, checkpoint, adapter, dataset, imagery, labels, AOI, split, leakage, runtime, and evaluation-configuration checks. Each blocker includes its reason, required format, source, resolution step, and whether automation or researcher verification is available. Comparison setup remains separate from evaluation jobs. From a saved comparison, choose **Check readiness & create evaluation job**; `GET /api/evaluations/jobs` and `/api/evaluations/jobs/{id}` expose its readiness report and history. Jobs can be rechecked or cancelled. They remain blocked when verified labels, imagery, split provenance, or a supported model adapter is missing. No adapter currently maps the available checkpoints to the approved crop-segmentation task, so no inference or metrics are produced.
 
 The extension contract for future model/task adapters is in `ml/adapters.py`; unsupported pairs fail closed. The existing metric helpers calculate real multiclass metrics when given aligned predictions and reference labels, but no current model adapter supplies valid predictions for this task. Do not interpret metadata validation, split assignment, or a saved job as an experimental result.
+
+## Original research evaluation preflight
+
+Run the fail-closed preflight before any five-region, six-class foundation-model evaluation:
+
+```powershell
+.\.venv\Scripts\python.exe ml\pipeline\research_evaluation.py D:\AgriFM-assets\evaluations\research-manifest.json --output D:\AgriFM-assets\evaluations\research-preflight.json
+```
+
+The preflight requires the approved task, exact six-class schema, five-region manifest, approved AOIs and geometry hashes, imagery/labels/split manifests, model checkpoint hashes, registered segmentation-head versions, and block-bootstrap configuration. Exit code `2` and status `BLOCKED` mean no inference was run. A preflight pass validates readiness only; it does not fabricate or replace real evaluation evidence.

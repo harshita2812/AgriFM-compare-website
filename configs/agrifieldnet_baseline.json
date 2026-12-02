@@ -4,7 +4,10 @@
   "output_dir": "D:\\AgriFM-assets\\evaluations\\agrifieldnet",
   "seed": 42,
   "max_pixels_per_tile": 1000,
+  "max_pixels_per_field": 100,
   "n_estimators": 100,
+  "n_jobs": -1,
+  "fold_timeout_seconds": 1800,
   "max_tiles": null,
   "n_splits": 5
 }

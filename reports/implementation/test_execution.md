@@ -4,8 +4,8 @@
 
 | Test category | Discovered | Passed | Failed | Skipped | Status |
 |---|---:|---:|---:|---:|---|
-| Python unittest discovery | 49 | 48 | 0 | 1 | Passed |
-| API script (`npm.cmd run test:api`) | 49 | 48 | 0 | 1 | Passed; runs the same Python discovery suite |
+| Python unittest discovery | 54 | 53 | 0 | 1 | Passed |
+| API script (`npm.cmd run test:api`) | 54 | 53 | 0 | 1 | Passed; runs the same Python discovery suite |
 | Browser/UI (`npm.cmd run test:ui`) | 14 | 14 | 0 | 0 | Passed |
 | Production build (`npm.cmd run build`) | — | — | 0 | — | Passed |
 | AgriFieldNet smoke benchmark | — | — | 0 | — | Completed; smoke-test scope only |
@@ -15,13 +15,15 @@ The browser suite ran with FastAPI pointed at a temporary SQLite database and `A
 
 ## Known dataset-dependent test
 
-The conditional real-data case is `tests/test_crop_recommendation.py::CropRecommendationTests::test_dataset_loads_all_expected_features`. It was skipped because the authorized `crop_dataset_rag_ready.json` fixture is unavailable at the configured `AGRIFM_DATA_ROOT` (default: `ml/data`). A skip is not a successful real-data validation.
+The conditional real-data case is `tests/test_crop_recommendation.py::CropRecommendationTests::test_real_data_dataset_loads_all_expected_features`. It was skipped because `crop_dataset_rag_ready.json` is not present in the configured `AGRIFM_DATA_ROOT` (default: `ml/data`) and no local copy was supplied for this run. The fixture is a local authorized-data input, not a generated or repository-managed test fixture. A skip is not a successful real-data validation.
+
+To supply it, place the authorized `crop_dataset_rag_ready.json` in a local directory, set `AGRIFM_DATA_ROOT` to that directory, and run:
 
 The documented command is:
 
 ```powershell
 $env:AGRIFM_DATA_ROOT = "D:\path\to\authorized\real-data"
-.\.venv\Scripts\python.exe -m unittest tests.test_crop_recommendation.CropRecommendationTests.test_dataset_loads_all_expected_features
+.\.venv\Scripts\python.exe -m unittest tests.test_crop_recommendation.CropRecommendationTests.test_real_data_dataset_loads_all_expected_features
 ```
 
 The fixture must already be authorized and present; do not generate or substitute synthetic data. The test checks 2,200 rows, 22 labels, and seven features.

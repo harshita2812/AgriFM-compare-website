@@ -6,7 +6,7 @@ from ml.train_crop_recommendation import load_dataset
 
 
 class CropRecommendationTests(unittest.TestCase):
-    def test_dataset_loads_all_expected_features(self):
+    def test_real_data_dataset_loads_all_expected_features(self):
         from pathlib import Path
 
         dataset = Path(os.environ.get("AGRIFM_DATA_ROOT", Path(__file__).resolve().parents[1] / "ml" / "data")) / "crop_dataset_rag_ready.json"
@@ -15,7 +15,7 @@ class CropRecommendationTests(unittest.TestCase):
                 "Real-data fixture unavailable: set AGRIFM_DATA_ROOT to a local directory "
                 "containing crop_dataset_rag_ready.json; run "
                 "$env:AGRIFM_DATA_ROOT='D:\\...'; .\\.venv\\Scripts\\python.exe -m unittest "
-                "tests.test_crop_recommendation.CropRecommendationTests.test_dataset_loads_all_expected_features"
+                "tests.test_crop_recommendation.CropRecommendationTests.test_real_data_dataset_loads_all_expected_features"
             )
         features, labels = load_dataset(dataset)
         self.assertEqual(len(features), 2200)

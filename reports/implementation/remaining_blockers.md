@@ -24,9 +24,9 @@
 
 ## Verified in this continuation
 
-- Python suite: 48 passed, 1 skipped, 0 failed; the skip is the unavailable authorized crop recommendation fixture.
+- Python suite: 53 passed, 1 skipped, 0 failed; the skip is the unavailable authorized crop recommendation fixture.
 - API script: passed; the package script invokes the same Python test discovery suite.
-- Browser/UI: 14 passed, 0 failed, using a temporary SQLite database and the configured local asset root.
+- Browser/UI: 14 passed, 0 failed, using the isolated SQLite database and `AGRIFM_ASSET_ROOT=D:\AgriFM-assets`.
 - Next.js production build: passed.
 - Three-tile AgriFieldNet smoke benchmark completed; its run ID and strict scope are recorded in [`latest_run.md`](../evaluation/latest_run.md).
 - The saved AgriFieldNet spatial-block mechanism dry-run artifact was audited: 19,472 chips, zero duplicate IDs, zero train/test overlap, zero buffer violations, and no leakage detected. This is not the research split.

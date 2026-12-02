@@ -1,4 +1,5 @@
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,7 @@ from ml.pipeline.splits import (
 )
 from ml.geospatial import validate_geojson, validate_spatial_assignments
 from ml.adapters import AdapterUnavailable, get_adapter
+from ml.pipeline.research_evaluation import preflight_research_evaluation
 
 
 class MulticlassMetricTests(unittest.TestCase):
@@ -194,6 +196,39 @@ class StudyConfigurationTests(unittest.TestCase):
         self.assertTrue(all(item["approved_aoi"] is None for item in STUDY_REGIONS))
         self.assertEqual(APPROVED_PRIMARY_TASK["status"], "blocked_missing_compatible_labels_and_approved_aois")
 
+    def test_research_evaluation_preflight_fails_closed_without_manifest(self):
+        with tempfile.TemporaryDirectory(prefix="agrifm-preflight-test-") as directory:
+            report = preflight_research_evaluation(
+                Path(directory) / "research-manifest.json"
+            )
+
+        self.assertEqual(report["status"], "BLOCKED")
+        self.assertFalse(report["can_execute"])
+        self.assertIn("manifest is missing", report["blockers"][0])
+
+    def test_research_evaluation_preflight_checks_schema_aois_and_artifacts(self):
+        with tempfile.TemporaryDirectory(prefix="agrifm-preflight-test-") as directory:
+            directory_path = Path(directory)
+            manifest_path = directory_path / "research-manifest.json"
+            manifest_path.write_text(json.dumps({
+                "task": "five-region-six-class-crop-segmentation",
+                "classes": ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize", "other"],
+                "regions": ["punjab", "up", "maharashtra", "karnataka", "bihar"],
+                "imagery_manifest": "imagery.json",
+                "labels_manifest": "labels.json",
+                "split_manifest": "split.json",
+                "models": {},
+                "metric_config": {"block_bootstrap": True},
+                "aois": {},
+            }), encoding="utf-8")
+            report = preflight_research_evaluation(manifest_path)
+
+        self.assertEqual(report["status"], "BLOCKED")
+        self.assertFalse(report["can_execute"])
+        self.assertTrue(any("Approved AOI" in item for item in report["blockers"]))
+        self.assertTrue(any("model/checkpoint mapping" in item for item in report["blockers"]))
+        self.assertTrue(any("Required imagery_manifest" in item for item in report["blockers"]))
+
 
 class AgriFieldNetBaselineTests(unittest.TestCase):
     def test_weighted_f1_is_support_weighted_and_undefined_classes_are_handled(self):
@@ -258,6 +293,70 @@ class AgriFieldNetBaselineTests(unittest.TestCase):
             self.assertTrue(test_mask.any())
             self.assertTrue(np.array_equal(train_mask, second[fold_index][0]))
             self.assertTrue(np.array_equal(test_mask, second[fold_index][1]))
+
+    def test_per_field_sampling_is_capped_and_seeded(self):
+        from ml.pipeline.run_agrifieldnet_baseline import field_stratified_sample_indices
+
+        fields = np.asarray([1] * 8 + [2] * 3 + [3] * 6)
+        labels = np.asarray([0] * 6 + [1] * 2 + [0] * 2 + [1] + [0] * 3 + [1] * 3)
+        first = field_stratified_sample_indices(fields, max_pixels_per_field=4, seed=19, labels=labels)
+        second = field_stratified_sample_indices(fields, max_pixels_per_field=4, seed=19, labels=labels)
+        self.assertTrue(np.array_equal(first, second))
+        self.assertTrue(np.all(np.unique(fields[first], return_counts=True)[1] <= 4))
+        self.assertEqual(set(fields[first]), {1, 2, 3})
+        for field in np.unique(fields):
+            self.assertEqual(set(labels[first][fields[first] == field]), {0, 1})
+
+    def test_fold_worker_checkpoints_predictions_and_resume_reuses_them(self):
+        from ml.pipeline.run_agrifieldnet_baseline import _load_or_run_fold
+
+        with tempfile.TemporaryDirectory(prefix="agrifm-fold-test-") as directory:
+            root = Path(directory)
+            checkpoint_dir = root / "checkpoints"
+            checkpoint_dir.mkdir()
+            features_path = root / "features.npy"
+            labels_path = root / "labels.npy"
+            field_ids_path = root / "field_ids.npy"
+            field_ids = np.repeat(np.arange(1, 6), 4)
+            np.save(features_path, np.column_stack((field_ids, field_ids % 2)).astype(np.float32))
+            np.save(labels_path, (field_ids % 2).astype(np.int64))
+            np.save(field_ids_path, field_ids)
+            expected_indices = np.flatnonzero(field_ids == 1)
+            options = {
+                "run_id": "test-run",
+                "run_fingerprint": "fingerprint",
+                "checkpoint_dir": checkpoint_dir,
+                "progress_path": root / "progress.jsonl",
+                "features_path": features_path,
+                "labels_path": labels_path,
+                "field_ids_path": field_ids_path,
+                "test_fields": [1],
+                "expected_test_indices": expected_indices,
+                "fold_index": 0,
+                "seed": 42,
+                "n_estimators": 3,
+                "n_jobs": 1,
+                "timeout_seconds": 30,
+                "checkpoint_name": "fold-00",
+            }
+
+            first, _ = _load_or_run_fold(**options, resume=False)
+            resumed, _ = _load_or_run_fold(**options, resume=True)
+            self.assertTrue(np.array_equal(first, resumed))
+            self.assertTrue((checkpoint_dir / "fold-00.npz").is_file())
+
+    def test_fold_worker_timeout_terminates_the_worker(self):
+        import sys
+
+        from ml.pipeline.run_agrifieldnet_baseline import run_worker_with_timeout
+
+        with tempfile.TemporaryDirectory(prefix="agrifm-timeout-test-") as directory:
+            with self.assertRaisesRegex(TimeoutError, "exceeded its"):
+                run_worker_with_timeout(
+                    [sys.executable, "-c", "import time; time.sleep(5)"],
+                    timeout_seconds=1,
+                    log_path=Path(directory) / "worker.log",
+                )
 
     def test_macro_f1_variants_distinguish_present_and_all_classes(self):
         from ml.pipeline.run_agrifieldnet_baseline import (

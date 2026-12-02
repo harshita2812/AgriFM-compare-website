@@ -114,12 +114,25 @@ def _comparison_row(report: dict[str, Any], path: Path, kind: str) -> dict[str, 
     }
 
 
-def build_comparison(asset_root: Path) -> dict[str, Any]:
-    if not asset_root.is_dir():
+SNAPSHOT_DIR = core.ROOT / "reports" / "evaluation" / "snapshots"
+
+
+def evaluation_source(asset_root: Path) -> tuple[Path | None, str]:
+    """Full reports under the asset root when present, else the committed trimmed snapshots."""
+    if (asset_root / "evaluations").is_dir():
+        return asset_root / "evaluations", "asset_root"
+    if SNAPSHOT_DIR.is_dir():
+        return SNAPSHOT_DIR, "committed_snapshot"
+    return None, "none"
+
+
+def build_comparison(asset_root: Path, use_snapshots: bool = False) -> dict[str, Any]:
+    evaluations_dir, source = evaluation_source(asset_root) if use_snapshots else (
+        (asset_root / "evaluations", "asset_root") if asset_root.is_dir() else (None, "none"))
+    if evaluations_dir is None:
         return {"status": "ASSETS_UNAVAILABLE", "scope": COMPARISON_SCOPE, "asset_root_available": False,
-                "rows": [], "reference_rows": [], "probe_run_id": None,
+                "rows": [], "reference_rows": [], "probe_run_id": None, "source": source,
                 "message": f"Asset root not found: {asset_root}. Set AGRIFM_ASSET_ROOT to show measured results."}
-    evaluations_dir = asset_root / "evaluations"
     probe_paths = sorted(evaluations_dir.glob("*/agrifieldnet_probe_*_report.json")) if evaluations_dir.is_dir() else []
     probe_reports = [(path, report) for path in probe_paths if (report := _read_report(path))
                      and (report.get("configuration") or {}).get("max_tiles") is None]
@@ -136,11 +149,14 @@ def build_comparison(asset_root: Path) -> dict[str, Any]:
         identity = latest.get("sample_identity_with_reference") or {}
         sample_matches = identity.get("matches")
         reference_rf_path = identity.get("reference_report") if sample_matches else None
-        if reference_rf_path:
+        reference_run_id = identity.get("reference_run_id") if sample_matches else None
+        if reference_rf_path or reference_run_id:
             rf_match = next(((path, report) for path, report in rf_reports
-                             if str(path.resolve()) == str(Path(reference_rf_path).resolve())), None)
+                             if (reference_run_id and report.get("run_id") == reference_run_id)
+                             or str(path.resolve()) == str(Path(reference_rf_path or "").resolve())), None)
             if rf_match:
                 rows.append(_comparison_row(rf_match[1], rf_match[0], "rf"))
+                reference_rf_path = str(rf_match[0])
         order = {"spectral": 0, "resnet50": 1, "prithvi": 2, "satmae": 3, "croma": 4}
         same_run = sorted(((path, report) for path, report in probe_reports if report.get("run_id") == probe_run_id),
                           key=lambda item: order.get(item[1].get("model"), 99))
@@ -151,7 +167,8 @@ def build_comparison(asset_root: Path) -> dict[str, Any]:
     return {
         "status": "AVAILABLE" if rows else ("BASELINE_ONLY" if reference_rows else "NOT_RUN"),
         "scope": COMPARISON_SCOPE,
-        "asset_root_available": True,
+        "asset_root_available": source == "asset_root",
+        "source": source,
         "probe_run_id": probe_run_id,
         "sample_matches_reference": sample_matches,
         "rows": rows,
@@ -162,7 +179,7 @@ def build_comparison(asset_root: Path) -> dict[str, Any]:
 
 @router.get("/api/evaluations/comparison")
 def get_benchmark_comparison() -> dict[str, Any]:
-    return build_comparison(_asset_root())
+    return build_comparison(_asset_root(), use_snapshots=True)
 
 
 @router.post("/api/evaluations/jobs")

@@ -1,0 +1,394 @@
+{
+ "run_id": "b80445c0-14cb-4b6d-ab64-9f63fae8989d",
+ "benchmark": "agrifieldnet-13-class-frozen-encoder-linear-probe",
+ "evaluation_status": "FROZEN_ENCODER_LINEAR_PROBE",
+ "scope": "AgriFieldNet 13-class pixel benchmark, grouped field-ID 5-fold CV, frozen encoder + linear head. Not the six-class, five-region study; not spatial generalisation.",
+ "dataset": "AgriFieldNet Competition v1.0",
+ "dataset_license": "CC-BY-4.0",
+ "dataset_manifest_sha256": "86497b353253a81cfc8434a555675eb688109d285c985aa706ec52b458404bca",
+ "git_revision": "fc1a457ad3cbbb738206c9b3243f33b9c0d75f8d",
+ "completed_at": "2026-12-02T18:16:38.454587+00:00",
+ "cross_validation_sample_count": 70881,
+ "cross_validation_field_count": 5489,
+ "configuration": {
+  "cpu_feasibility_note": "CPU-only, 5.9 GB RAM host: reduced sampling configuration chosen to bound feature memory.",
+  "feature_storage": "float16",
+  "head": {
+   "C": 1.0,
+   "max_iter": 1000,
+   "solver": "lbfgs",
+   "tuning": "none (fixed C; no test-fold information used)",
+   "type": "StandardScaler + multinomial LogisticRegression"
+  },
+  "max_pixels_per_field": 25,
+  "max_pixels_per_tile": 100,
+  "max_tiles": null,
+  "n_splits": 5,
+  "sampling_method": "run_agrifieldnet_baseline.sample_pixels (seeded per-tile sample, class-stratified per-field cap)",
+  "seed": 42
+ },
+ "model": "resnet50",
+ "model_id": "resnet50-a1-in1k",
+ "model_name": "ResNet-50 ImageNet (frozen) + linear head",
+ "model_note": "Conventional supervised ImageNet backbone; not a geospatial foundation model.",
+ "sample_sha256": "27cda831a6f2519ad4b58f508def6cdbcd853f5f9cf1ee0b0b051fc7b839ded9",
+ "sample_identity_with_reference": {
+  "checks": {
+   "field_count": [
+    5489,
+    5489
+   ],
+   "fold_0_test_fields": [
+    true,
+    true
+   ],
+   "fold_0_test_pixels": [
+    13966,
+    13966
+   ],
+   "fold_1_test_fields": [
+    true,
+    true
+   ],
+   "fold_1_test_pixels": [
+    14273,
+    14273
+   ],
+   "fold_2_test_fields": [
+    true,
+    true
+   ],
+   "fold_2_test_pixels": [
+    14242,
+    14242
+   ],
+   "fold_3_test_fields": [
+    true,
+    true
+   ],
+   "fold_3_test_pixels": [
+    14485,
+    14485
+   ],
+   "fold_4_test_fields": [
+    true,
+    true
+   ],
+   "fold_4_test_pixels": [
+    13915,
+    13915
+   ],
+   "fold_count": [
+    5,
+    5
+   ],
+   "pixel_count": [
+    70881,
+    70881
+   ]
+  },
+  "matches": true,
+  "reference_report": "D:\\AgriFM-assets\\evaluations\\phase3-cv-reduced-v2\\agrifieldnet_spectral_rf_report.json",
+  "reference_report_sha256": "479fc6ddda540b7d4063cf911fe0ef2619483dc17fb2f53a97d5ce0572e8a498",
+  "reference_run_id": "d998d050-20f4-4a42-8c8b-48b7890b3b82"
+ },
+ "input_normalisation": {
+  "bands": [
+   "B02",
+   "B03",
+   "B04",
+   "B05",
+   "B06",
+   "B07",
+   "B08",
+   "B8A",
+   "B11",
+   "B12"
+  ],
+  "limitation": "Statistics include test-fold pixels (no labels used). Fold-specific statistics would require re-encoding per fold.",
+  "mean": [
+   39.29582,
+   38.362932,
+   41.016196,
+   44.006349,
+   55.795911,
+   64.382853,
+   61.122473,
+   71.020485,
+   72.475247,
+   51.304694
+  ],
+  "method": "label-free per-band z-score over all sampled pixels (all folds); identical for every model",
+  "std": [
+   3.496179,
+   4.784689,
+   8.441732,
+   7.622825,
+   6.272814,
+   7.41064,
+   7.245376,
+   8.56469,
+   16.989853,
+   15.085804
+  ]
+ },
+ "cross_validation_predictions": "D:\\AgriFM-assets\\evaluations\\phase4-frozen-probe\\agrifieldnet_probe_resnet50_oof_predictions.npz",
+ "cross_validation_predictions_sha256": "2296dc476154435d03526b0221ad8f52d615a75ce65e08001c4afcad0f93d560",
+ "dependency_versions": {
+  "numpy": "2.5.5",
+  "rasterio": "1.5.2",
+  "safetensors": "0.8.0",
+  "scikit-learn": "1.9.1",
+  "torch": "2.8.0+cpu",
+  "torchvision": "0.23.0+cpu"
+ },
+ "encoder": {
+  "status": "FEATURES_EXTRACTED",
+  "checkpoint": {
+   "asset_id": "resnet50-a1-in1k",
+   "keys_loaded": 320,
+   "license": "Apache-2.0",
+   "path": "D:\\AgriFM-assets\\models\\resnet50-a1-in1k.safetensors",
+   "revision": "767268603ca0cb0bfe326fa87277f19c419566ef",
+   "sha256": "773525d5821de224f8f30c33377b7a795d7863e08522698200d3217d3f2a41bb",
+   "sha256_verified_at_runtime": true,
+   "url": "https://huggingface.co/timm/resnet50.a1_in1k/resolve/767268603ca0cb0bfe326fa87277f19c419566ef/model.safetensors"
+  },
+  "preprocessing": {
+   "bands": [
+    "B04",
+    "B03",
+    "B02"
+   ],
+   "feature_grid": [
+    16,
+    16
+   ],
+   "feature_layer": "layer3 (stride 16)",
+   "input_size": [
+    256,
+    256
+   ],
+   "normalisation": "dataset band z-score fed directly as the ImageNet-normalised input (zero mean, unit variance per channel)",
+   "pixel_to_feature": "nearest feature cell: (row//16, col//16)"
+  },
+  "inference_ms_per_tile": 195.24,
+  "inference_seconds_total": 226.67,
+  "tiles_encoded": 1161
+ },
+ "cross_validation": {
+  "method": "grouped_5_fold_field_id",
+  "n_splits": 5,
+  "seed": 42,
+  "scope": "field-level cross-validation; not spatial generalization",
+  "summary": {
+   "mIoU": {
+    "mean": 0.17032790643263834,
+    "std": 0.008791156672026935
+   },
+   "macro_f1_all_13_classes": {
+    "mean": 0.25600403200170235,
+    "std": 0.016052922685806496
+   },
+   "macro_f1_present": {
+    "mean": 0.25600403200170235,
+    "std": 0.016052922685806496
+   },
+   "overall_accuracy": {
+    "mean": 0.5200632843757592,
+    "std": 0.00926927032390773
+   },
+   "weighted_f1": {
+    "mean": 0.5162717274714184,
+    "std": 0.010649718688830544
+   }
+  },
+  "field_bootstrap": {
+   "method": "field_id_cluster_bootstrap",
+   "resampling_unit": "field_id",
+   "n_resamples": 1000,
+   "confidence_level": 0.95,
+   "seed": 42,
+   "confidence_intervals": {
+    "mIoU": {
+     "lower": 0.15892764191792583,
+     "upper": 0.1850145947223307,
+     "valid_resamples": 1000
+    },
+    "macro_f1_all_13_classes": {
+     "lower": 0.23986787487043654,
+     "upper": 0.27929518754734584,
+     "valid_resamples": 1000
+    },
+    "macro_f1_present": {
+     "lower": 0.23986787487043654,
+     "upper": 0.27929518754734584,
+     "valid_resamples": 1000
+    },
+    "overall_accuracy": {
+     "lower": 0.5055486660497028,
+     "upper": 0.5331068779036515,
+     "valid_resamples": 1000
+    },
+    "weighted_f1": {
+     "lower": 0.5008521863242679,
+     "upper": 0.5292920958789754,
+     "valid_resamples": 1000
+    }
+   }
+  },
+  "folds": [
+   {
+    "fold": 0,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56915,
+    "test_pixel_count": 13966,
+    "per_class_support_all_13": {
+     "1": 5558,
+     "13": 43,
+     "14": 43,
+     "15": 170,
+     "16": 11,
+     "2": 2736,
+     "3": 210,
+     "36": 215,
+     "4": 3305,
+     "5": 48,
+     "6": 551,
+     "8": 123,
+     "9": 953
+    },
+    "overall_accuracy": 0.5271373335242733,
+    "macro_f1_present": 0.23616014855878953,
+    "macro_f1_all_13_classes": 0.23616014855878953,
+    "weighted_f1": 0.5218041145824714,
+    "mIoU": 0.16080799288243533,
+    "head_iterations": 252,
+    "head_converged": true
+   },
+   {
+    "fold": 1,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56608,
+    "test_pixel_count": 14273,
+    "per_class_support_all_13": {
+     "1": 5415,
+     "13": 218,
+     "14": 36,
+     "15": 121,
+     "16": 2,
+     "2": 2863,
+     "3": 226,
+     "36": 351,
+     "4": 3487,
+     "5": 19,
+     "6": 492,
+     "8": 100,
+     "9": 943
+    },
+    "overall_accuracy": 0.5188117424507812,
+    "macro_f1_present": 0.25090213524096144,
+    "macro_f1_all_13_classes": 0.25090213524096144,
+    "weighted_f1": 0.5107568766930198,
+    "mIoU": 0.1657391359317254,
+    "head_iterations": 251,
+    "head_converged": true
+   },
+   {
+    "fold": 2,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56639,
+    "test_pixel_count": 14242,
+    "per_class_support_all_13": {
+     "1": 5387,
+     "13": 209,
+     "14": 30,
+     "15": 105,
+     "16": 16,
+     "2": 2637,
+     "3": 296,
+     "36": 336,
+     "4": 3513,
+     "5": 44,
+     "6": 387,
+     "8": 215,
+     "9": 1067
+    },
+    "overall_accuracy": 0.5171324252211768,
+    "macro_f1_present": 0.25682784452269114,
+    "macro_f1_all_13_classes": 0.25682784452269114,
+    "weighted_f1": 0.5119230967583214,
+    "mIoU": 0.17221842932017808,
+    "head_iterations": 232,
+    "head_converged": true
+   },
+   {
+    "fold": 3,
+    "train_field_count": 4391,
+    "test_field_count": 1098,
+    "train_pixel_count": 56396,
+    "test_pixel_count": 14485,
+    "per_class_support_all_13": {
+     "1": 5805,
+     "13": 134,
+     "14": 3,
+     "15": 106,
+     "16": 62,
+     "2": 2889,
+     "3": 287,
+     "36": 417,
+     "4": 3527,
+     "5": 82,
+     "6": 375,
+     "8": 87,
+     "9": 711
+    },
+    "overall_accuracy": 0.5068001380738695,
+    "macro_f1_present": 0.255428502936753,
+    "macro_f1_all_13_classes": 0.255428502936753,
+    "weighted_f1": 0.5049399532976557,
+    "mIoU": 0.16871570584103204,
+    "head_iterations": 228,
+    "head_converged": true
+   },
+   {
+    "fold": 4,
+    "train_field_count": 4392,
+    "test_field_count": 1097,
+    "train_pixel_count": 56966,
+    "test_pixel_count": 13915,
+    "per_class_support_all_13": {
+     "1": 5701,
+     "13": 217,
+     "14": 13,
+     "15": 56,
+     "16": 47,
+     "2": 2546,
+     "3": 221,
+     "36": 349,
+     "4": 3301,
+     "5": 36,
+     "6": 518,
+     "8": 117,
+     "9": 793
+    },
+    "overall_accuracy": 0.5304347826086957,
+    "macro_f1_present": 0.2807015287493166,
+    "macro_f1_all_13_classes": 0.2807015287493166,
+    "weighted_f1": 0.5319345960256237,
+    "mIoU": 0.18415826818782102,
+    "head_iterations": 238,
+    "head_converged": true
+   }
+  ]
+ },
+ "snapshot": {
+  "kind": "trimmed committed copy of a pipeline report",
+  "source_report": "D:\\AgriFM-assets\\evaluations\\phase4-frozen-probe\\agrifieldnet_probe_resnet50_report.json",
+  "source_report_sha256": "700ca2963448e3369d5461002717234e43e0d716d56d6d8521ac94c3f3b44bb7",
+  "note": "Values copied verbatim; per-field lists, confusion matrices and prediction artifacts are only in the source."
+ }
+}

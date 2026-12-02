@@ -241,7 +241,9 @@ def get_region_or_404(region_id: str) -> Any:
     return region
 
 
-def refresh_weather(region_id: str, forecast_days: int) -> dict[str, Any]:
+def refresh_weather(region_id: str, forecast_days: int, past_days: int = 0) -> dict[str, Any]:
+    """Fetch Open-Meteo daily weather. ``past_days`` > 0 stores a ``weather_history`` asset."""
+    asset_type = "weather_history" if past_days > 0 else "weather_forecast"
     region = get_region_or_404(region_id)
     job_id = str(uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
@@ -260,6 +262,7 @@ def refresh_weather(region_id: str, forecast_days: int) -> dict[str, Any]:
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,weather_code",
         "forecast_days": forecast_days,
         "timezone": "Asia/Kolkata",
+        **({"past_days": past_days} if past_days > 0 else {}),
     })
     try:
         request = Request(f"{WEATHER_API_BASE}?{query}", headers={"User-Agent": "AgriFM-Compare/1.0"})
@@ -287,14 +290,15 @@ def refresh_weather(region_id: str, forecast_days: int) -> dict[str, Any]:
         "longitude": payload.get("longitude", region["lon"]),
         "daily": payload.get("daily", {}),
         "forecast_days": forecast_days,
+        "past_days": past_days,
         "fetched_at": fetched_at,
     }
     with closing(connect()) as conn:
         conn.execute(
             """INSERT INTO data_assets
                (id, source_id, region_id, asset_type, payload_json, fetched_at, status)
-               VALUES (?, 'open-meteo', ?, 'weather_forecast', ?, ?, 'ready')""",
-            (asset_id, region_id, json.dumps(normalized), fetched_at),
+               VALUES (?, 'open-meteo', ?, ?, ?, ?, 'ready')""",
+            (asset_id, region_id, asset_type, json.dumps(normalized), fetched_at),
         )
         conn.execute(
             """UPDATE data_sources SET status = 'Live public data', updated_at = ?
@@ -305,7 +309,7 @@ def refresh_weather(region_id: str, forecast_days: int) -> dict[str, Any]:
             """UPDATE ingestion_jobs
                SET status = 'ready', asset_id = ?, completed_at = ?, detail = ?
                WHERE id = ?""",
-            (asset_id, fetched_at, "Weather forecast downloaded and cached.", job_id),
+            (asset_id, fetched_at, f"Open-Meteo {asset_type.replace('_', ' ')} downloaded and cached.", job_id),
         )
         conn.commit()
     return {
@@ -318,7 +322,7 @@ def refresh_weather(region_id: str, forecast_days: int) -> dict[str, Any]:
     }
 
 
-from apps.api.routers import catalog, data, evaluations
+from apps.api.routers import catalog, dashboard, data, evaluations
 
 
 @asynccontextmanager
@@ -343,3 +347,4 @@ app.add_middleware(
 app.include_router(catalog.router)
 app.include_router(data.router)
 app.include_router(evaluations.router)
+app.include_router(dashboard.router)

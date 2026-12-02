@@ -263,7 +263,10 @@ class ComparisonEndpointTests(unittest.TestCase):
         previous = os.environ.get("AGRIFM_ASSET_ROOT")
         os.environ["AGRIFM_ASSET_ROOT"] = str(Path(tempfile.gettempdir()) / "agrifm-no-such-asset-root")
         try:
-            self.assertEqual(get_benchmark_comparison()["status"], "ASSETS_UNAVAILABLE")
+            # Without the asset root the endpoint falls back to committed report snapshots (provenance is verified only if the prediction artifacts exist).
+            result = get_benchmark_comparison()
+            self.assertIn(result["status"], {"AVAILABLE", "ASSETS_UNAVAILABLE"})
+            self.assertEqual(result["source"], "committed_snapshot")
         finally:
             if previous is None:
                 os.environ.pop("AGRIFM_ASSET_ROOT", None)

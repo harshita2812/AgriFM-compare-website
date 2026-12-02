@@ -172,6 +172,52 @@ class ApiIntegrationTests(unittest.TestCase):
             status, body = self.request("POST", "/api/crop/recommend", request)
             self.assertEqual(status, 422, body)
 
+    def test_dashboard_overview_values_come_from_report_snapshots(self):
+        # The test asset root has no evaluations/, so the API must fall back to the committed snapshots.
+        status, overview = self.request("GET", "/api/dashboard/overview?region_id=bihar")
+        self.assertEqual(status, 200, overview)
+        self.assertEqual(overview["data_source"], "committed_snapshot")
+        self.assertIn("not the six-class study", overview["scope_label"])
+        snapshots = ROOT / "reports" / "evaluation" / "snapshots"
+        scaled = json.loads((snapshots / "phase3-cv-scaled" / "agrifieldnet_spectral_rf_report.json").read_text(encoding="utf-8"))
+        reduced = json.loads((snapshots / "phase3-cv-reduced-v2" / "agrifieldnet_spectral_rf_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(overview["kpi_run"]["run_id"], scaled["run_id"])
+        kpis = {kpi["id"]: kpi for kpi in overview["kpis"]}
+        self.assertEqual(set(kpis), {"accuracy", "macro_f1", "fields", "miou"})
+        summary = scaled["cross_validation"]["summary"]
+        self.assertEqual(kpis["accuracy"]["value"], summary["overall_accuracy"]["mean"])
+        self.assertEqual(kpis["macro_f1"]["value"], summary["macro_f1_present"]["mean"])
+        self.assertEqual(kpis["miou"]["value"], summary["mIoU"]["mean"])
+        self.assertAlmostEqual(kpis["accuracy"]["delta"],
+                               summary["overall_accuracy"]["mean"] - reduced["cross_validation"]["summary"]["overall_accuracy"]["mean"])
+        self.assertEqual(kpis["accuracy"]["sparkline"], [fold["overall_accuracy"] for fold in scaled["cross_validation"]["folds"]])
+        self.assertEqual(kpis["fields"]["value"], scaled["cross_validation_field_count"])
+        self.assertEqual(kpis["fields"]["delta"], scaled["cross_validation_field_count"] - reduced["cross_validation_field_count"])
+        self.assertEqual(kpis["fields"]["sparkline"], [fold["test_field_count"] for fold in scaled["cross_validation"]["folds"]])
+        share = overview["crop_share"]
+        self.assertEqual(sum(segment["percent"] for segment in share["segments"]), 100)
+        self.assertEqual(share["total_pixels"], scaled["cross_validation_sample_count"])
+        values = [item["value"] for item in overview["top_runs"]["items"]]
+        self.assertEqual(values, sorted(values, reverse=True))
+        self.assertTrue(all(item["sample_pixels"] == 70881 for item in overview["top_runs"]["items"]))
+        self.assertTrue(0 <= overview["readiness"]["percent"] <= 100)
+        self.assertEqual([region["id"] for region in overview["regions"] if region["selected"]], ["bihar"])
+        self.assertNotIn("seed-2026", {row["id"] for row in overview["activity"]})
+        self.assertTrue(all(row["status"] in {"Completed", "Active", "Pending", "Blocked"} for row in overview["activity"]))
+
+    def test_dashboard_weather_trend_reports_missing_cache_and_validates_metric(self):
+        status, trend = self.request("GET", "/api/dashboard/weather-trend?region_id=karnataka&metric=rainfall")
+        self.assertEqual(status, 200, trend)
+        if trend["status"] == "AVAILABLE":
+            self.assertLessEqual(len(trend["current"]), 30)
+            self.assertEqual(trend["unit"], "mm")
+        else:
+            self.assertEqual(trend["status"], "NOT_CACHED")
+        status, _ = self.request("GET", "/api/dashboard/weather-trend?region_id=karnataka&metric=wind")
+        self.assertEqual(status, 422)
+        status, _ = self.request("GET", "/api/dashboard/overview?region_id=atlantis")
+        self.assertEqual(status, 404)
+
     def test_crop_catalog_is_marked_as_demo(self):
         status, crops = self.request("GET", "/api/crops")
         self.assertEqual(status, 200)

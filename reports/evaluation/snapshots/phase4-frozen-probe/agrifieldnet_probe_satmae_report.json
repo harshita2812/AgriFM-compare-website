@@ -1,0 +1,149 @@
+{
+ "run_id": "b80445c0-14cb-4b6d-ab64-9f63fae8989d",
+ "benchmark": "agrifieldnet-13-class-frozen-encoder-linear-probe",
+ "evaluation_status": "BLOCKED",
+ "scope": "AgriFieldNet 13-class pixel benchmark, grouped field-ID 5-fold CV, frozen encoder + linear head. Not the six-class, five-region study; not spatial generalisation.",
+ "dataset": "AgriFieldNet Competition v1.0",
+ "dataset_license": "CC-BY-4.0",
+ "dataset_manifest_sha256": "86497b353253a81cfc8434a555675eb688109d285c985aa706ec52b458404bca",
+ "git_revision": "fc1a457ad3cbbb738206c9b3243f33b9c0d75f8d",
+ "completed_at": "2026-12-02T18:25:26.069251+00:00",
+ "cross_validation_sample_count": 70881,
+ "cross_validation_field_count": 5489,
+ "configuration": {
+  "cpu_feasibility_note": "CPU-only, 5.9 GB RAM host: reduced sampling configuration chosen to bound feature memory.",
+  "feature_storage": "float16",
+  "head": {
+   "C": 1.0,
+   "max_iter": 1000,
+   "solver": "lbfgs",
+   "tuning": "none (fixed C; no test-fold information used)",
+   "type": "StandardScaler + multinomial LogisticRegression"
+  },
+  "max_pixels_per_field": 25,
+  "max_pixels_per_tile": 100,
+  "max_tiles": null,
+  "n_splits": 5,
+  "sampling_method": "run_agrifieldnet_baseline.sample_pixels (seeded per-tile sample, class-stratified per-field cap)",
+  "seed": 42
+ },
+ "model": "satmae",
+ "model_id": "satmae-vit-base",
+ "model_name": "SatMAE ViT-Base",
+ "blocked_reason": "Not run: no SatMAE group-channel ViT adapter was implemented within the evaluation-night timebox. The checkpoint is pinned and present, but its fMoW-Sentinel band grouping and normalisation have not been reconciled with AgriFieldNet uint8 bands.",
+ "sample_sha256": "27cda831a6f2519ad4b58f508def6cdbcd853f5f9cf1ee0b0b051fc7b839ded9",
+ "sample_identity_with_reference": {
+  "checks": {
+   "field_count": [
+    5489,
+    5489
+   ],
+   "fold_0_test_fields": [
+    true,
+    true
+   ],
+   "fold_0_test_pixels": [
+    13966,
+    13966
+   ],
+   "fold_1_test_fields": [
+    true,
+    true
+   ],
+   "fold_1_test_pixels": [
+    14273,
+    14273
+   ],
+   "fold_2_test_fields": [
+    true,
+    true
+   ],
+   "fold_2_test_pixels": [
+    14242,
+    14242
+   ],
+   "fold_3_test_fields": [
+    true,
+    true
+   ],
+   "fold_3_test_pixels": [
+    14485,
+    14485
+   ],
+   "fold_4_test_fields": [
+    true,
+    true
+   ],
+   "fold_4_test_pixels": [
+    13915,
+    13915
+   ],
+   "fold_count": [
+    5,
+    5
+   ],
+   "pixel_count": [
+    70881,
+    70881
+   ]
+  },
+  "matches": true,
+  "reference_report": "D:\\AgriFM-assets\\evaluations\\phase3-cv-reduced-v2\\agrifieldnet_spectral_rf_report.json",
+  "reference_report_sha256": "479fc6ddda540b7d4063cf911fe0ef2619483dc17fb2f53a97d5ce0572e8a498",
+  "reference_run_id": "d998d050-20f4-4a42-8c8b-48b7890b3b82"
+ },
+ "input_normalisation": {
+  "bands": [
+   "B02",
+   "B03",
+   "B04",
+   "B05",
+   "B06",
+   "B07",
+   "B08",
+   "B8A",
+   "B11",
+   "B12"
+  ],
+  "limitation": "Statistics include test-fold pixels (no labels used). Fold-specific statistics would require re-encoding per fold.",
+  "mean": [
+   39.29582,
+   38.362932,
+   41.016196,
+   44.006349,
+   55.795911,
+   64.382853,
+   61.122473,
+   71.020485,
+   72.475247,
+   51.304694
+  ],
+  "method": "label-free per-band z-score over all sampled pixels (all folds); identical for every model",
+  "std": [
+   3.496179,
+   4.784689,
+   8.441732,
+   7.622825,
+   6.272814,
+   7.41064,
+   7.245376,
+   8.56469,
+   16.989853,
+   15.085804
+  ]
+ },
+ "dependency_versions": {
+  "numpy": "2.5.5",
+  "rasterio": "1.5.2",
+  "safetensors": "0.8.0",
+  "scikit-learn": "1.9.1",
+  "torch": "2.8.0+cpu",
+  "torchvision": "0.23.0+cpu"
+ },
+ "snapshot": {
+  "kind": "trimmed committed copy of a pipeline report",
+  "source_report": "D:\\AgriFM-assets\\evaluations\\phase4-frozen-probe\\agrifieldnet_probe_satmae_report.json",
+  "source_report_sha256": "45d849cb821f0287ef68f1078db9a48913cd3d9ea26c839cc3d6f965fad293a9",
+  "note": "Values copied verbatim; per-field lists, confusion matrices and prediction artifacts are only in the source."
+ }
+}

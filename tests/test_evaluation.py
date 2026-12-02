@@ -244,6 +244,145 @@ class AgriFieldNetBaselineTests(unittest.TestCase):
                 "B07", "B08", "B09", "B11", "B12", "B8A",
             })
 
+    def test_grouped_field_kfold_has_no_overlap_and_is_deterministic(self):
+        from ml.pipeline.run_agrifieldnet_baseline import field_kfold
+
+        fields = np.arange(1, 21)
+        pixels = np.repeat(fields, 3)
+        first = field_kfold(pixels, n_splits=5, seed=42)
+        second = field_kfold(pixels, n_splits=5, seed=42)
+        self.assertEqual(len(first), 5)
+        for fold_index, (train_mask, test_mask) in enumerate(first):
+            self.assertFalse(np.isin(pixels[train_mask], pixels[test_mask]).any())
+            self.assertTrue(train_mask.any())
+            self.assertTrue(test_mask.any())
+            self.assertTrue(np.array_equal(train_mask, second[fold_index][0]))
+            self.assertTrue(np.array_equal(test_mask, second[fold_index][1]))
+
+    def test_macro_f1_variants_distinguish_present_and_all_classes(self):
+        from ml.pipeline.run_agrifieldnet_baseline import (
+            add_baseline_macro_f1_metrics,
+            macro_f1_variants,
+        )
+
+        result = macro_f1_variants(
+            predictions=np.asarray([1, 1, 2]),
+            labels=np.asarray([1, 2, 2]),
+        )
+        self.assertIn("present_classes", result)
+        self.assertIn("all_13_classes", result)
+        self.assertEqual(len(result["all_13_classes"]["class_ids"]), 13)
+        self.assertAlmostEqual(result["present_classes"]["macro_f1"], 2 / 3)
+        self.assertAlmostEqual(result["all_13_classes"]["macro_f1"], (2 / 3 + 2 / 3) / 13)
+        self.assertEqual(result["all_13_classes"]["class_support"]["6"], 0)
+        metrics = add_baseline_macro_f1_metrics({}, result)
+        self.assertEqual(metrics["macro_f1"], result["present_classes"]["macro_f1"])
+        self.assertEqual(metrics["macro_f1_all_13_classes"], result["all_13_classes"]["macro_f1"])
+
+    def test_field_adjacency_is_a_centroid_diagnostic_not_spatial_generalization(self):
+        from ml.pipeline.run_agrifieldnet_baseline import field_adjacency_report
+
+        report = field_adjacency_report(
+            {
+                "1": {"crs": "EPSG:6933", "points": [(0.0, 0.0)]},
+                "2": {"crs": "EPSG:6933", "points": [(3.0, 4.0)]},
+                "3": {"crs": "EPSG:6933", "points": [(100.0, 100.0)]},
+            },
+            train_field_ids=[1, 3],
+            test_field_ids=[2],
+        )
+
+        self.assertEqual(report["classification"], "field-level holdout")
+        self.assertEqual(report["nearest_train_test_centroid_distance"], 5.0)
+        self.assertFalse(report["field_id_separation_sufficient_for_spatial_generalization"])
+        self.assertEqual(report["spatial_generalization_claim"], "NOT_SUPPORTED")
+
+    def test_field_bootstrap_keeps_duplicate_field_draws_in_the_resample(self):
+        from ml.pipeline.run_agrifieldnet_baseline import field_bootstrap_metrics
+
+        predictions = np.asarray([1, 1, 1, 1, 2, 2, 2])
+        labels = np.asarray([1, 1, 1, 1, 1, 1, 1])
+        field_ids = np.asarray([10, 10, 10, 10, 20, 20, 30])
+        result = field_bootstrap_metrics(
+            predictions,
+            labels,
+            field_ids,
+            class_ids=[1, 2],
+            class_names=["Wheat", "Rice"],
+            n_resamples=20,
+            seed=4,
+        )
+
+        rng = np.random.default_rng(4)
+        accuracies = []
+        unique_fields = np.unique(field_ids)
+        for _ in range(20):
+            sampled = rng.integers(0, 3, size=3)
+            true_positive = sum(
+                np.count_nonzero((field_ids == unique_fields[index]) & (predictions == 1))
+                for index in sampled
+            )
+            sampled_count = sum(
+                np.count_nonzero(field_ids == unique_fields[index])
+                for index in sampled
+            )
+            accuracies.append(true_positive / sampled_count)
+        expected = np.quantile(np.asarray(accuracies), [0.025, 0.975])
+        actual = result["confidence_intervals"]["overall_accuracy"]
+        self.assertAlmostEqual(actual["lower"], expected[0])
+        self.assertAlmostEqual(actual["upper"], expected[1])
+        self.assertTrue(result["duplicate_sampled_fields_preserve_multiplicity"])
+
+
+class FoundationReadinessTests(unittest.TestCase):
+    def test_pinned_model_registry_is_explicit_and_blocked(self):
+        from ml.adapters import list_pinned_model_readiness
+
+        readiness = list_pinned_model_readiness()
+        self.assertEqual(readiness["count"], 4)
+        self.assertFalse(readiness["supported"])
+        self.assertTrue(all(item["status"] == "BLOCKED" for item in readiness["items"]))
+        ids = {item["model_id"] for item in readiness["items"]}
+        self.assertEqual(ids, {"prithvi", "satmae", "croma", "resnet"})
+        for item in readiness["items"]:
+            self.assertTrue(item["checkpoint_url"])
+            self.assertEqual(len(item["checkpoint_sha256"]), 64)
+            self.assertTrue(item["license"])
+            self.assertTrue(item["license_url"])
+            self.assertTrue(item["expected_bands"])
+            self.assertEqual(len(item["expected_input_size"]), 2)
+
+
+class SpatialBlockMechanismTests(unittest.TestCase):
+    def test_spatial_block_dry_run_is_stable_and_has_no_overlap(self):
+        from ml.pipeline.spatial_blocks import build_spatial_block_dry_run
+
+        with tempfile.TemporaryDirectory(prefix="agrifm-block-test-") as directory:
+            raster_path = Path(directory) / "mechanism.tif"
+            profile = {
+                "driver": "GTiff",
+                "height": 256,
+                "width": 256,
+                "count": 1,
+                "dtype": "uint16",
+                "crs": "EPSG:32644",
+                "transform": rasterio.transform.from_origin(100, 100, 10, 10),
+            }
+            with rasterio.open(raster_path, "w", **profile) as raster:
+                raster.write(np.ones((1, 256, 256), dtype=np.uint16))
+
+            first = build_spatial_block_dry_run([raster_path], block_pixels=64, buffer_pixels=16, seed=42)
+            second = build_spatial_block_dry_run([raster_path], block_pixels=64, buffer_pixels=16, seed=42)
+            self.assertEqual(first["train_chip_ids"], second["train_chip_ids"])
+            self.assertEqual(first["test_chip_ids"], second["test_chip_ids"])
+            self.assertEqual(first["train_test_overlap"], 0)
+            self.assertFalse(first["leakage_detected"])
+            self.assertEqual(first["duplicate_chip_ids"], 0)
+            self.assertEqual(first["geometric_train_test_overlap_count"], 0)
+            self.assertEqual(first["buffer_violation_count"], 0)
+            self.assertEqual(first["maximum_requested_buffer_meters"], 160)
+            self.assertEqual(first["status"], "MECHANISM_DRY_RUN")
+
 
 if __name__ == "__main__":
     unittest.main()

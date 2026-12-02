@@ -186,6 +186,42 @@ body,
   border-color: #e2e8ee;
 }
 
+.baseline-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.baseline-status-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e2e8ee;
+  border-radius: 12px;
+  background: #f7f9fb;
+}
+
+.baseline-status-grid small {
+  color: #526172;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.baseline-status-grid strong {
+  color: #263d32;
+  font-size: 14px;
+}
+
+.baseline-status-grid span {
+  color: #526172;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .settings-grid small,
 .hero-body,
 .page-heading p,

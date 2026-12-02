@@ -11,7 +11,12 @@ class CropRecommendationTests(unittest.TestCase):
 
         dataset = Path(os.environ.get("AGRIFM_DATA_ROOT", Path(__file__).resolve().parents[1] / "ml" / "data")) / "crop_dataset_rag_ready.json"
         if not dataset.exists():
-            self.skipTest("Set AGRIFM_DATA_ROOT to the locally available benchmark data directory")
+            self.skipTest(
+                "Real-data fixture unavailable: set AGRIFM_DATA_ROOT to a local directory "
+                "containing crop_dataset_rag_ready.json; run "
+                "$env:AGRIFM_DATA_ROOT='D:\\...'; .\\.venv\\Scripts\\python.exe -m unittest "
+                "tests.test_crop_recommendation.CropRecommendationTests.test_dataset_loads_all_expected_features"
+            )
         features, labels = load_dataset(dataset)
         self.assertEqual(len(features), 2200)
         self.assertEqual(len(labels), 2200)

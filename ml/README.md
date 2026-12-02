@@ -38,3 +38,40 @@ Run it with:
 ```powershell
 .\\.venv\\Scripts\\python.exe ml\pipeline\run_agrifieldnet_baseline.py "D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0" --output ml\artifacts
 ```
+
+## Running the real-data crop fixture test
+
+`tests/test_crop_recommendation.py::CropRecommendationTests::test_dataset_loads_all_expected_features` is skipped when `crop_dataset_rag_ready.json` is not present under `AGRIFM_DATA_ROOT` (default: `ml/data`). The skip is intentional: this test must use the authorized real 2,200-row fixture and must not synthesize or rebuild it.
+
+Point `AGRIFM_DATA_ROOT` at the directory containing that fixture, then run:
+
+```powershell
+$env:AGRIFM_DATA_ROOT = "D:\path\to\authorized\real-data"
+.\.venv\Scripts\python.exe -m unittest tests.test_crop_recommendation.CropRecommendationTests.test_dataset_loads_all_expected_features
+```
+
+The test verifies the expected seven features, 2,200 rows, and 22 observed labels. If the file is unavailable, the test remains skipped and its reason is reported; do not treat the skip as a passing real-data validation.
+
+## Phase 3 AgriFieldNet runs
+
+The runner checks the local import manifest's CC-BY-4.0 declaration and recorded inventory size before processing rasters. Keep outputs outside the repository and use a new directory so the original smoke report is preserved.
+
+Run a clearly labeled three-tile smoke test:
+
+```powershell
+.\.venv\Scripts\python.exe ml\pipeline\run_agrifieldnet_baseline.py "D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0" --output "D:\AgriFM-assets\evaluations\phase3-smoke" --max-tiles 3 --max-pixels-per-tile 100 --n-estimators 10 --seed 42
+```
+
+Run grouped five-fold field-ID cross-validation on all available training tiles:
+
+```powershell
+.\.venv\Scripts\python.exe ml\pipeline\run_agrifieldnet_baseline.py "D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0" --output "D:\AgriFM-assets\evaluations\phase3-cross-validated" --max-pixels-per-tile 1000 --n-estimators 100 --n-splits 5 --seed 42
+```
+
+Run the spatial-block mechanism dry run on the AgriFieldNet B02 rasters:
+
+```powershell
+.\.venv\Scripts\python.exe ml\pipeline\spatial_blocks.py "D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0" --output "D:\AgriFM-assets\evaluations\phase3-spatial-blocks-mechanism.json" --block-pixels 64 --buffer-pixels 16 --seed 42
+```
+
+The last command produces a **mechanism test only**, not the research split. All three outputs must be audited by run ID and artifact path before reporting metrics.

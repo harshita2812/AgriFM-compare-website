@@ -1,14 +1,20 @@
-# Foundation Model Readiness
+# Foundation-Model and Segmentation-Head Readiness
 
-**Status:** BLOCKED
+**Status: BLOCKED. No foundation-model inference or six-class model comparison has run.**
 
-| Model | Checkpoint | Adapter | Current status |
-|---|---|---|---|
-| Prithvi-EO-2.0-300M | Locked and hash-verified | Not implemented | BLOCKED: target-specific segmentation head, six-class mapping, and compatible input coverage unavailable |
-| SatMAE | Locked and hash-verified | Not implemented | BLOCKED: target-specific segmentation head and compatible inputs unavailable |
-| CROMA | Locked and hash-verified | Not implemented | BLOCKED: requires paired Sentinel-1/2; target head unavailable |
-| ResNet-50 | Locked and hash-verified | Not implemented | BLOCKED: target-specific adaptation and compatible segmentation labels unavailable |
+Checkpoint references, revisions, checksums, and license references are pinned in [`assets.lock.json`](../../assets.lock.json). A recorded checksum is not a runtime checkpoint load, and a pretrained encoder is not a pretrained six-class segmenter. All entries remain blocked until a real checkpoint load, matching preprocessing, trained segmentation head, compatible labels, and inference output are verified.
 
-Checkpoint presence proves bytes and source hash only. It does not prove operational crop-segmentation performance.
+| Model / pinned checkpoint | License and source | Expected input | Segmentation-head strategy | Status |
+|---|---|---|---|---|
+| Prithvi EO 2.0 300M; `Prithvi_EO_V2_300M.pt`, revision `9eb1b1102806593963daa333bcc491b1c6f8562f` | Apache-2.0 in the asset lock; [checkpoint/model card](https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M) | HLS bands B02, B03, B04, B05, B06, B07; four temporal frames; 224×224 ([pinned config](https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M/blob/9eb1b1102806593963daa333bcc491b1c6f8562f/config.json)) | Frozen pretrained encoder plus a newly initialized per-pixel linear segmentation head; target training required. | **BLOCKED** — no four-frame HLS-compatible training data or trained target head. |
+| SatMAE ViT-Base; `pretrain-vit-base-e199.pth`, Zenodo record 7338613 revision 2 | Weights: CC-BY-4.0 in the asset lock / [Zenodo](https://zenodo.org/records/7338613). Reference code: CC-BY-NC-4.0 ([license](https://github.com/sustainlab-group/SatMAE/blob/main/LICENSE)). | fMoW-Sentinel 13-channel source with indices 0, 9, and 10 dropped (10 remaining channels); 96×96 ([official README](https://github.com/sustainlab-group/SatMAE), [dataset implementation](https://github.com/sustainlab-group/SatMAE/blob/main/util/datasets.py)) | Frozen pretrained encoder plus a newly initialized per-pixel linear segmentation head; target training required. | **BLOCKED** — weight/source records are pinned; license scope, exact target preprocessing, and a trained head still need verification. |
+| CROMA Base; `CROMA_base.pt`, revision `0dd28e3d633bd6715856ae9890e8c49360040598` | MIT in the asset lock / [checkpoint model card](https://huggingface.co/antofuller/CROMA). | Paired Sentinel-1 (2 channels) and Sentinel-2 (12 channels); 120×120 ([official README](https://github.com/antofuller/CROMA/blob/master/README.md)) | Frozen paired-modality encoder plus a newly initialized per-pixel segmentation head; target training required. | **BLOCKED** — no paired, aligned Sentinel-1/2 chips or trained target head. |
+| ResNet-50 `a1_in1k`; `model.safetensors`, revision `767268603ca0cb0bfe326fa87277f19c419566ef` | Apache-2.0 in the asset lock / [pinned model config](https://huggingface.co/timm/resnet50.a1_in1k/blob/767268603ca0cb0bfe326fa87277f19c419566ef/config.json). This is an ImageNet supervised baseline, not a geospatial foundation model. | RGB; 224×224 ([pinned config](https://huggingface.co/timm/resnet50.a1_in1k/blob/767268603ca0cb0bfe326fa87277f19c419566ef/config.json)) | Frozen encoder plus a newly initialized per-pixel linear segmentation head; target training required. | **BLOCKED** — RGB conversion protocol, target labels, and a trained segmentation head are not available. |
 
-No foundation-model adapter is registered. No random, dummy, or checkpoint-free predictions are accepted as real model execution.
+## Adapter contract
+
+[`ml/adapters.py`](../../ml/adapters.py) defines checkpoint loading, input validation, preprocessing, inference, probability output, provenance metadata, and cleanup methods. The registry includes each pinned checkpoint URL, revision, SHA-256, license reference, input-band declaration, spatial size, and adaptation strategy. Checkpoint hashes are marked as pinned references, not runtime rechecks. There are no registered model-specific adapters.
+
+The only acceptable six-class adaptation strategy currently documented is a frozen encoder with a newly trained segmentation head (a per-pixel linear probe). Fine-tuning is not selected because the required AOIs, labels, and splits are unresolved. No random-weight inference is accepted as pretrained output; no target head is trained or evaluated.
+
+The baseline dashboard/API distinguishes the AgriFieldNet smoke test, grouped field-cross-validated baseline, and blocked foundation-model comparison. Unrun model metrics remain null or absent; they are never represented as zero.

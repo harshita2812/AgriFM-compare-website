@@ -18,7 +18,7 @@ from apps.api import main as core
 from apps.api.db import connect
 from apps.api.db import ROOT
 from ml.geospatial import point_in_geojson, validate_geojson, validate_spatial_assignments
-from ml.adapters import list_adapters
+from ml.adapters import list_adapters, list_pinned_model_readiness
 
 
 router = APIRouter()
@@ -83,7 +83,9 @@ def get_models() -> list[dict[str, Any]]:
 @router.get("/api/models/adapters")
 def get_model_adapters() -> dict[str, Any]:
     items = list_adapters()
+    pinned = list_pinned_model_readiness()
     return {"items": items, "count": len(items), "supported": bool(items),
+        "pinned": pinned,
         "message": None if items else "No task-specific crop-segmentation adapter is registered; evaluation remains blocked."}
 
 

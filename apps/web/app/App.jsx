@@ -29,6 +29,7 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [data, setData] = useState(null);
   const [readiness, setReadiness] = useState(null);
+  const [baselineStatus, setBaselineStatus] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -50,15 +51,16 @@ function App() {
     setLoading(true);
     try {
       setError("");
-      const [dashboard, runData, datasetData, methodData, readinessData, jobs] = await Promise.all([
+      const [dashboard, runData, datasetData, methodData, readinessData, jobs, baselineData] = await Promise.all([
         request("/dashboard"), request("/runs"), request("/datasets"), request("/methodology"),
-        request("/data/readiness"), request("/evaluations/jobs")
+        request("/data/readiness"), request("/evaluations/jobs"), request("/evaluations/baseline/status")
       ]);
       setData(dashboard);
       setRuns(runData);
       setDatasets(datasetData);
       setMethodology(methodData);
       setReadiness(readinessData);
+      setBaselineStatus(baselineData);
       setEvaluationJobs(jobs);
       setActiveJob((current) => current || jobs[0] || null);
       setActiveRun((current) => current || runData[0] || null);
@@ -247,7 +249,7 @@ function App() {
           {loading && !data && <div className="loading-state" aria-live="polite">Loading research workspace data…</div>}
           {notice && <div className="notice-banner"><Check size={16} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")}><X size={15} /></button></div>}
           {["Overview", "Compare", "Model library"].includes(page) && <div className="demo-banner" role="status"><strong>NO GROUND-TRUTH EVALUATION YET</strong><span>Evaluation has not been run on ground-truth data. No model performance metrics are available.</span></div>}
-          {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
+          {page === "Overview" && <Overview data={data} runs={runs} readiness={readiness} baselineStatus={baselineStatus} onCompare={() => setPage("Compare")} onRunSelect={(run) => { selectRun(run); setPage("Compare"); }} />}
           {page === "Compare" && <Compare models={models} regions={regions} datasets={datasets} selectedModels={selectedModels} toggleModel={toggleModel} region={region} setRegion={setRegion} crop={crop} setCrop={setCrop} season={season} setSeason={setSeason} dataset={dataset} setDataset={setDataset} onRun={runComparison} busy={busy} run={activeRun} runs={runs} onRunSelect={selectRun} job={activeJob} onCreateJob={createEvaluationJob} onCancelJob={(job) => updateEvaluationJob(job, "cancel")} onExecuteJob={(job) => updateEvaluationJob(job, "execute")} />}
           {page === "Farmer guide" && <FarmerGuide regions={regions} crops={data?.crops || ["Wheat", "Rice", "Cotton", "Sugarcane", "Maize"]} />}
           {page === "Model library" && <ModelLibrary models={models} syntheticModelStatus={data?.experimental_models?.synthetic_crop_type} onCompare={() => setPage("Compare")} onAddModel={addModelToComparison} />}
@@ -270,7 +272,7 @@ function metricText(value) {
   return Number.isFinite(value) ? value : NOT_EVALUATED;
 }
 
-function Overview({ data, runs, readiness, onCompare, onRunSelect }) {
+function Overview({ data, runs, readiness, baselineStatus, onCompare, onRunSelect }) {
   const recent = runs.slice(0, 4);
   const latest = runs[0];
   const chartModels = (latest?.results || []).filter((result) => Number.isFinite(result.f1));
@@ -354,6 +356,7 @@ function Overview({ data, runs, readiness, onCompare, onRunSelect }) {
       <div className="chart-caption"><span><span className="dot-outline" /> F1 score (%)</span><span><span className="region-pill">{latest?.region_name || (latest ? regionLabel(latest.region_id) : "No run")}</span> Region controlled</span></div>
     </section>
 
+    <BaselineStatusPanel baselineStatus={baselineStatus} />
     <ReadinessTable readiness={readiness} />
     <section className="panel runs-panel">
       <div className="panel-heading"><div><h2>Recent comparisons</h2><p>Pick up where you left off</p></div><button className="text-button" onClick={onCompare}>View all <ArrowRight size={14} /></button></div>
@@ -363,6 +366,34 @@ function Overview({ data, runs, readiness, onCompare, onRunSelect }) {
       </tbody></table></div>
     </section>
   </>;
+}
+
+function BaselineStatusPanel({ baselineStatus }) {
+  const items = baselineStatus?.items || [];
+  const displayState = (status) => ({
+    SMOKE_TEST: "Smoke test only",
+    CROSS_VALIDATED_BASELINE: "Cross-validated baseline",
+    BLOCKED: "Blocked",
+    NOT_RUN: "Not run",
+  })[status] || status || "Checking";
+  return <section className="panel baseline-status-panel">
+    <div className="panel-heading">
+      <div><h2>Benchmark status</h2><p>AgriFieldNet baseline runs are separate from the six-class foundation-model study.</p></div>
+    </div>
+    {!baselineStatus ? <div className="readiness-empty">Checking benchmark reports…</div> : <div className="baseline-status-grid">
+      {items.map((item) => <div key={item.label}>
+        <small>{item.label}</small>
+        <strong>{displayState(item.status)}</strong>
+        <span>{item.note}</span>
+        {item.run_id && <span>Run ID: {item.run_id}</span>}
+        {item.report_path && <span className="baseline-artifact-path">Report: {item.report_path}</span>}
+        {item.status === "SMOKE_TEST" && <span>Field-level holdout only; not spatial generalization.</span>}
+      </div>)}
+      {(baselineStatus.report_errors || []).map((item) => <div key={item.report_path} role="alert">
+        <small>Unreadable benchmark report</small><span>{item.report_path}: {item.error}</span>
+      </div>)}
+    </div>}
+  </section>;
 }
 
 function ReadinessTable({ readiness }) {

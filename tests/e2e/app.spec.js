@@ -6,6 +6,9 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
   await expect(page.locator(".project-card .muted, .student-card .muted")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Evaluation readiness" })).toBeVisible();
+  await expect(page.locator(".baseline-status-panel")).toContainText("smoke test");
+  await expect(page.locator(".baseline-status-panel")).toContainText("cross-validated baseline");
+  await expect(page.locator(".baseline-status-panel")).toContainText("Blocked");
   await expect(page.getByText("Real evaluations", { exact: true })).toBeVisible();
   await expect(page.getByText("Demo/sample runs", { exact: true })).toBeVisible();
   const dashboard = await (await page.request.get("http://127.0.0.1:8000/api/dashboard")).json();

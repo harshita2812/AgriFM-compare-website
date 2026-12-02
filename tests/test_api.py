@@ -319,6 +319,16 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertIn("No real AgriFieldNet baseline report", body["detail"])
 
+    def test_baseline_status_separates_smoke_cv_and_blocked_comparison(self):
+        status, body = self.request("GET", "/api/evaluations/baseline/status")
+        self.assertEqual(status, 200)
+        states = {item["label"]: item for item in body["items"]}
+        self.assertEqual(states["smoke test"]["status"], "NOT_RUN")
+        self.assertEqual(states["cross-validated baseline"]["status"], "NOT_RUN")
+        self.assertEqual(states["foundation-model comparison"]["status"], "BLOCKED")
+        self.assertIsNone(states["foundation-model comparison"]["run_id"])
+        self.assertNotIn("metrics", states["foundation-model comparison"])
+
     def test_evaluation_job_remains_blocked_without_manifest_and_assets(self):
         status, job = self.request("POST", "/api/evaluations/jobs", {
             "region_id": "punjab",

@@ -17,8 +17,8 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
   await expect(page.getByRole("heading", { name: "Models in the study" })).toBeVisible();
   await expect(page.getByText("Not evaluated", { exact: true }).first()).toBeVisible();
-  await expect(page.locator(".library-intro + .caveat")).toContainText("synthetic data, not validated");
-  await expect(page.locator(".library-intro + .caveat")).toContainText("Excluded from model comparisons");
+  await expect(page.locator(".library-intro")).toContainText("Measured AgriFieldNet 13-class results");
+  await expect(page.getByText(/(mock|demo data)/i)).toHaveCount(0);
 
   await nav.nth(4).click();
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -180,8 +180,8 @@ test("comparison controls save context only, show the blocked six-class card, an
   expect(download.suggestedFilename()).toMatch(/^agrifm-.+\.csv$/);
   const contents = await readFile(await download.path(), "utf8");
   expect(contents).toContain('"Blocked — six-class study not evaluated"');
-  expect(contents).toContain('"is_demo"');
-  expect(contents).toContain('"true"');
+  expect(contents).toContain('"record_type"');
+  expect(contents).toContain('"saved setup (no inference run)"');
   expect(contents).toContain('"evaluation_status"');
   expect(contents).toContain('"provenance_status"');
 

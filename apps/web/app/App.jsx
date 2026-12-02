@@ -343,7 +343,7 @@ function Overview({ data, runs, readiness, baselineStatus, onCompare, onRunSelec
     <section className="panel runs-panel">
       <div className="panel-heading"><div><h2>Recent comparisons</h2><p>Pick up where you left off</p></div><button className="text-button" onClick={onCompare}>View all <ArrowRight size={14} /></button></div>
       <div className="table-wrap"><table><thead><tr><th>RUN</th><th>REGION</th><th>CROP / SEASON</th><th>MODELS</th><th>TOP F1</th><th>DATE</th><th></th></tr></thead><tbody>
-        {recent.map((run) => { const winner = [...run.results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0]; return <tr key={run.id}><td><button className="run-link" onClick={() => onRunSelect(run)}>#{run.id.slice(0, 8)}</button><small className="sub-cell">{run.is_demo ? "DEMO SETUP" : "REAL EVALUATION"}</small></td><td><span className="table-region"><MapPin size={13} />{run.region_name || regionLabel(run.region_id)}</span></td><td>{run.crop}<small className="sub-cell">{run.season}</small></td><td><div className="avatar-stack">{run.results.slice(0, 3).map((m) => <span title={m.model_name} key={m.model_id} style={{ background: m.color }}>{m.model_name.slice(0, 1)}</span>)}</div></td><td><span className={winner ? "table-score" : "not-evaluated"}>{winner ? `${winner.f1}%` : NOT_EVALUATED}</span>{winner && <small className="sub-cell">{winner.model_name}</small>}</td><td className="date-cell">{fmt(run.created_at)}</td><td><button className="icon-button row-open" onClick={() => onRunSelect(run)} aria-label="View run"><ArrowRight size={15} /></button></td></tr>; })}
+        {recent.map((run) => { const winner = [...run.results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0]; return <tr key={run.id}><td><button className="run-link" onClick={() => onRunSelect(run)}>#{run.id.slice(0, 8)}</button><small className="sub-cell">{run.is_demo ? "SAVED SETUP" : "EVALUATION"}</small></td><td><span className="table-region"><MapPin size={13} />{run.region_name || regionLabel(run.region_id)}</span></td><td>{run.crop}<small className="sub-cell">{run.season}</small></td><td><div className="avatar-stack">{run.results.slice(0, 3).map((m) => <span title={m.model_name} key={m.model_id} style={{ background: m.color }}>{m.model_name.slice(0, 1)}</span>)}</div></td><td><span className={winner ? "table-score" : "not-evaluated"}>{winner ? `${winner.f1}%` : NOT_EVALUATED}</span>{winner && <small className="sub-cell">{winner.model_name}</small>}</td><td className="date-cell">{fmt(run.created_at)}</td><td><button className="icon-button row-open" onClick={() => onRunSelect(run)} aria-label="View run"><ArrowRight size={15} /></button></td></tr>; })}
         {!recent.length && <tr><td colSpan="7" className="empty-row">No saved comparisons yet. Start your first run above.</td></tr>}
       </tbody></table></div>
     </section>
@@ -708,7 +708,7 @@ function Compare({ models, regions, datasets, selectedModels, toggleModel, regio
   const results = run?.results || [];
   const winner = [...results].filter((result) => Number.isFinite(result.f1)).sort((a, b) => b.f1 - a.f1)[0];
   return <>
-    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Set a shared context for a future model evaluation; this prototype does not run inference." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.is_demo ? "DEMO SETUP · " : "REAL EVALUATION · "}{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
+    <PageHeading eyebrow="COMPARISON WORKSPACE" title="Compare foundation models" subtitle="Set a shared context for a future model evaluation; this prototype does not run inference." action={<div className="saved-select"><Clock3 size={15} /><select aria-label="Load saved comparison" value={run?.id || ""} onChange={(e) => onRunSelect(runs.find((r) => r.id === e.target.value))}><option value="">Saved runs</option>{runs.map((r) => <option value={r.id} key={r.id}>{r.is_demo ? "Saved setup · " : "Evaluation · "}{r.crop} · {r.region_name || regionLabel(r.region_id)} · {fmt(r.created_at)}</option>)}</select><ChevronDown size={14} /></div>} />
     <MeasuredComparison benchmark={benchmark} onRetry={onRetryBenchmark} />
     <div className="section-divider"><span>Six-class study workspace (setup only — no inference)</span></div>
     <div className="comparison-layout">
@@ -829,12 +829,12 @@ function downloadCsv(run) {
   ];
   const rows = [[
     "model", "f1_percent", "iou_percent", "accuracy_percent", "kappa", "latency_ms_per_tile",
-    "is_demo", "evaluation_status", "evaluation_reason", "provenance_status",
+    "record_type", "evaluation_status", "evaluation_reason", "provenance_status",
     ...provenanceFields,
   ], ...run.results.map((r) => [
     r.model_name,
     ...[r.f1, r.iou, r.accuracy, r.kappa, r.latency].map(metricText),
-    true,
+    "saved setup (no inference run)",
     run.evaluation_status || "not_reported",
     run.evaluation_reason || "The API did not provide an evaluation reason.",
     run.provenance_status || "not_reported",
@@ -857,8 +857,7 @@ function downloadCsv(run) {
 function ModelLibrary({ models, syntheticModelStatus, onCompare, onAddModel }) {
   return <>
     <PageHeading eyebrow="MODEL REGISTRY" title="Models in the study" subtitle="A consistent registry of geospatial foundation models and a supervised reference baseline." action={<button className="button primary" onClick={onCompare}><FlaskConical size={16} /> Compare models <ArrowRight size={15} /></button>} />
-    <div className="library-intro"><div className="soft-icon"><Layers3 size={19} /></div><div><strong>Shared evaluation context</strong><span>Model descriptions are catalog metadata. No model has been evaluated in this prototype.</span></div><span className="illustrative-tag">DEMO DATA</span></div>
-    {syntheticModelStatus && <div className="caveat"><strong>Crop-type synthetic model excluded from selection: {syntheticModelStatus.status}.</strong><span>{syntheticModelStatus.reason}</span></div>}
+    <div className="library-intro"><div className="soft-icon"><Layers3 size={19} /></div><div><strong>Shared evaluation context</strong><span>Model descriptions are catalog metadata. Measured AgriFieldNet 13-class results for Prithvi-EO-2.0 and ResNet-50 are on the Compare page.</span></div><span className="illustrative-tag">CATALOG</span></div>
     <div className="model-card-grid">{models.map((m) => <article className="panel model-card" key={m.id}><div className="model-card-top"><div className="large-swatch" style={{ background: m.color }}>{m.name.slice(0, 1)}</div><span className={`model-type-badge ${m.id === "resnet" ? "baseline-badge" : ""}`}>{m.id === "resnet" ? "BASELINE" : "FOUNDATION"}</span></div><h2>{m.name}</h2><p className="model-provider">{m.provider}</p><p className="model-description">{m.description}</p><div className="model-tags"><span>{m.family}</span><span>{m.modality}</span></div><div className="model-facts"><div><small>Parameters</small><strong>{m.parameters}</strong></div><div><small>Evaluation</small><strong>Phase-II</strong></div><div><small>Status</small><strong>Not evaluated</strong></div></div><button className="card-link" onClick={() => onAddModel(m.id)}>Add to a comparison <ArrowRight size={14} /></button></article>)}</div>
   </>;
 }

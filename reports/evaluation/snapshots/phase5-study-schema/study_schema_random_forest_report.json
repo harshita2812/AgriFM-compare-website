@@ -1,0 +1,179 @@
+{
+ "bootstrap": {
+  "confidence_level": 0.95,
+  "method": "field_id_cluster_bootstrap",
+  "n_resamples": 1000
+ },
+ "checkpoint_sha256": null,
+ "class_mapping": {
+  "Cotton": [],
+  "Maize": [
+   9
+  ],
+  "Rice": [
+   36
+  ],
+  "Sugarcane": [
+   6
+  ],
+  "Wheat": [
+   1
+  ],
+  "other": "all remaining AgriFieldNet classes"
+ },
+ "code_sha256": "57de0d16e7690ca21cbbc357e9d7dcba732797986ec30c1f4b58fb335c186209",
+ "completed_at": "2026-12-02T21:16:15.909176+00:00",
+ "confidence_intervals": {
+  "f1:Maize": {
+   "lower": 0.6815206268902902,
+   "upper": 0.7496698581213146
+  },
+  "f1:Rice": {
+   "lower": 0.18513572236442644,
+   "upper": 0.32396641832536416
+  },
+  "f1:Sugarcane": {
+   "lower": 0.08673291998669883,
+   "upper": 0.13916321025679784
+  },
+  "f1:Wheat": {
+   "lower": 0.675686220290309,
+   "upper": 0.7024911416259195
+  },
+  "f1:other": {
+   "lower": 0.6817174239776419,
+   "upper": 0.7051428758717802
+  },
+  "iou:Maize": {
+   "lower": 0.5168989723359398,
+   "upper": 0.5995775300403551
+  },
+  "iou:Rice": {
+   "lower": 0.10201078106453554,
+   "upper": 0.1932935145671359
+  },
+  "iou:Sugarcane": {
+   "lower": 0.04533236427755028,
+   "upper": 0.07478529169357082
+  },
+  "iou:Wheat": {
+   "lower": 0.5102161089184531,
+   "upper": 0.5414152966409408
+  },
+  "iou:other": {
+   "lower": 0.5171254161799758,
+   "upper": 0.5445719576677532
+  },
+  "kappa": {
+   "lower": 0.42737265755398635,
+   "upper": 0.4617601992134565
+  },
+  "mIoU": {
+   "lower": 0.34995007648157783,
+   "upper": 0.37885754646840886
+  },
+  "macro_f1_present": {
+   "lower": 0.47549498409322977,
+   "upper": 0.510217297735426
+  },
+  "overall_accuracy": {
+   "lower": 0.6632808003555279,
+   "upper": 0.6836134187628112
+  }
+ },
+ "cross_validation_predictions": "D:\\AgriFM-assets\\evaluations\\phase5-study-schema\\study_schema_random_forest_oof_predictions.npz",
+ "cross_validation_predictions_sha256": "17d3ca725597bb0dceaeee3dbd5cee0497cc40ac3c5ac5df31d3641ffb2b4c11",
+ "dataset": "AgriFieldNet Competition v1.0",
+ "dataset_license": "CC-BY-4.0",
+ "evaluation_status": "STUDY_SCHEMA_REMAP_EVALUATED",
+ "folds": [
+  {
+   "converged": true,
+   "fold": 0,
+   "seconds": 3.0,
+   "test_pixels": 13966
+  },
+  {
+   "converged": true,
+   "fold": 1,
+   "seconds": 3.46,
+   "test_pixels": 14273
+  },
+  {
+   "converged": true,
+   "fold": 2,
+   "seconds": 3.66,
+   "test_pixels": 14242
+  },
+  {
+   "converged": true,
+   "fold": 3,
+   "seconds": 3.71,
+   "test_pixels": 14485
+  },
+  {
+   "converged": true,
+   "fold": 4,
+   "seconds": 3.43,
+   "test_pixels": 13915
+  }
+ ],
+ "git_revision": "6b3baed15286a519852b0fb3b696a22a9f1e713e",
+ "inference_ms_per_tile": null,
+ "method": "Random Forest (100 trees) on 10 spectral bands",
+ "metrics": {
+  "kappa": 0.4444506367321501,
+  "mIoU": 0.3634569355631461,
+  "macro_f1_present": 0.4923809427605432,
+  "overall_accuracy": 0.6734385801554719,
+  "per_class": {
+   "Cotton": {
+    "f1": null,
+    "iou": null,
+    "note": "AgriFieldNet has no Cotton labels; no Cotton metric can be computed.",
+    "support": 0
+   },
+   "Maize": {
+    "f1": 0.7163072776280324,
+    "iou": 0.558005249343832,
+    "support": 4467
+   },
+   "Rice": {
+    "f1": 0.2507865168539326,
+    "iou": 0.1433710174717369,
+    "support": 1668
+   },
+   "Sugarcane": {
+    "f1": 0.11222186391486617,
+    "iou": 0.05944653228561667,
+    "support": 2323
+   },
+   "Wheat": {
+    "f1": 0.6893995552260934,
+    "iou": 0.5260180995475113,
+    "support": 27866
+   },
+   "other": {
+    "f1": 0.6931895001797914,
+    "iou": 0.5304437791670336,
+    "support": 34557
+   }
+  },
+  "weighted_f1": 0.6637054425416457
+ },
+ "model": "random_forest",
+ "run_id": "986fee8a-5322-4733-96a3-7c3c45373ed4",
+ "sample_fields": 5489,
+ "sample_pixels": 70881,
+ "scope": "AgriFieldNet labels remapped to the study crop schema (Wheat, Rice, Sugarcane, Maize, other; Cotton has no labels). AgriFieldNet covers Uttar Pradesh, Rajasthan, Odisha and Bihar; results are not specific to the selected region.",
+ "seconds": 18.76,
+ "short_label": "Spectral RF",
+ "source_probe_run_id": "b80445c0-14cb-4b6d-ab64-9f63fae8989d",
+ "source_sample_sha256": "27cda831a6f2519ad4b58f508def6cdbcd853f5f9cf1ee0b0b051fc7b839ded9",
+ "split": "grouped field-ID 5-fold (seed 42), identical to the AgriFieldNet probe",
+ "snapshot": {
+  "kind": "verbatim committed copy of a pipeline report",
+  "source_report": "D:\\AgriFM-assets\\evaluations\\phase5-study-schema\\study_schema_random_forest_report.json",
+  "source_report_sha256": "b8ee160af2956aff054d4bb40ecf22d23ae13e3e76288929725d710fdccb5d74"
+ }
+}

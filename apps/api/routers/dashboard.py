@@ -179,9 +179,13 @@ def _readiness_ring() -> dict[str, Any]:
     readiness = build_readiness(core.MODELS, core.REGIONS, core.CROPS)
     components = [component for item in readiness["items"] for component in item["components"].values()]
     present = sum(1 for component in components if component.get("status") == "present")
+    hashed = [component for item in readiness["items"] for component in item["components"].values() if component.get("hash_verified") is not None]
     return {
         "percent": round(100 * present / len(components)) if components else 0,
         "present": present, "total": len(components),
+        "items": len(readiness["items"]),
+        "components_per_item": len(components) // len(readiness["items"]) if readiness["items"] else 0,
+        "hash_checked": len(hashed), "hash_verified": sum(1 for component in hashed if component.get("hash_verified") is True),
         "basis": "share of planned six-class prerequisites (model × region × crop × component) that are present and verified",
     }
 

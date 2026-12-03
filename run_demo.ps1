@@ -70,7 +70,9 @@ $env:AGRIFM_API_ORIGIN = "http://127.0.0.1:$ApiPort"
 $api = Start-Process -FilePath $Python -ArgumentList @("-m", "uvicorn", "apps.api.main:app", "--host", "127.0.0.1", "--port", "$ApiPort") `
   -WorkingDirectory $Root -RedirectStandardOutput "logs\demo-api.log" -RedirectStandardError "logs\demo-api.err.log" -PassThru -WindowStyle Hidden
 Write-Host "API starting (PID $($api.Id)) ..."
-if (-not (Wait-Url "http://127.0.0.1:$ApiPort/api/health" 90)) {
+# First start-up SHA-256-checks the pinned checkpoints (~3.5 GB); with antivirus scanning this can take minutes.
+Write-Host "Waiting for the API (first start verifies model checkpoints; this can take a few minutes) ..."
+if (-not (Wait-Url "http://127.0.0.1:$ApiPort/api/health" 600)) {
   Write-Error "API did not become healthy. See logs\demo-api.err.log"
 }
 

@@ -9,6 +9,59 @@
 | `npm run build` | Passed |
 | `npm run test:ui` | 10 passed, 4 failed. The suite ran against stale servers from an earlier session that held ports 3000/8000, so the result is not meaningful. |
 
+## Crop-schema evaluation (shown on the Compare page for saved setups)
+
+Run `986fee8a-5322-4733-96a3-7c3c45373ed4` (`ml/pipeline/run_study_schema_probe.py`). AgriFieldNet ground truth is remapped to the study crops: Wheat←1, Rice←36, Sugarcane←6, Maize←9, other←all remaining classes.
+- **Sample and folds:** the same 70,881 pixels, 5,489 fields and grouped field-ID 5-fold split (seed 42) as the probe, with the same heads.
+- **Cotton:** no labels exist, so no Cotton metric is reported.
+- **Region:** AgriFieldNet covers UP, Rajasthan, Odisha and Bihar, so values are not region-specific.
+- **Reports:** `D:\AgriFM-assets\evaluations\phase5-study-schema\`, with committed copies in `reports/evaluation/snapshots/phase5-study-schema/`.
+
+| Model | Accuracy | Kappa | Wheat F1 [95% CI] | Rice F1 | Sugarcane F1 | Maize F1 | Macro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Spectral RF | 0.673 | 0.444 | 0.689 [0.676, 0.702] | 0.251 [0.185, 0.324] | 0.112 [0.087, 0.139] | 0.716 [0.682, 0.750] | 0.492 |
+| Spectral linear | 0.607 | 0.321 | 0.600 [0.583, 0.615] | 0.009 [0.000, 0.023] | 0.001 [0.000, 0.003] | 0.724 [0.685, 0.759] | 0.393 |
+| ResNet-50 | 0.604 | 0.344 | 0.604 [0.583, 0.620] | 0.514 [0.427, 0.591] | 0.185 [0.137, 0.236] | 0.558 [0.507, 0.606] | 0.501 |
+| Prithvi-EO-2.0 | 0.645 | 0.412 | 0.651 [0.633, 0.667] | 0.510 [0.421, 0.587] | 0.203 [0.147, 0.255] | 0.608 [0.559, 0.653] | 0.531 |
+
+SatMAE and CROMA: not run (no adapter). On the Compare page, F1 and IoU for the selected crop are shown as percentages.
+
+## Evaluation-day verification (2026-12-03, final)
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python.exe -m pytest -q` | **77 passed, 1 skipped, 0 failed** |
+| `npm run test:api` | **74 run: 73 passed, 1 skipped, 0 failed** |
+| `npm run build` | **Compiled successfully** |
+| `npm run test:ui` | **22 passed, 0 failed** (fresh SQLite, production build) |
+| `run_demo.ps1`, starting with no `.next-build` and no demo DB | Built, started API and web, printed the URL; all 8 pages visited with Playwright and **0 console errors** |
+| Screenshots | `docs/screenshots/overview.png`, `compare.png`, `methodology.png` |
+
+The skip is the authorized crop-recommendation fixture (`crop_dataset_rag_ready.json`), which is not on this machine.
+
+**Final numbers.** All are from run `b80445c0` (`max_iter=1000`, all folds converged), on the shared 70,881-pixel sample with the same grouped field-ID folds. Mean of 5 folds; present-class macro F1 has its 95% field-bootstrap CI.
+
+| Model | Accuracy | Macro F1 (present) [95% CI] | mIoU |
+|---|---:|---:|---:|
+| Spectral RF (`d998d050`) | 0.562 | 0.266 [0.257, 0.278] | 0.184 |
+| Spectral bands + linear head | 0.585 | 0.180 [0.175, 0.185] | 0.133 |
+| ResNet-50 (frozen) + linear head | 0.520 | 0.256 [0.240, 0.279] | 0.170 |
+| Prithvi-EO-2.0-300M (frozen) + linear head | 0.557 | 0.271 [0.254, 0.290] | 0.185 |
+| SatMAE, CROMA | Blocked | Blocked | Blocked |
+
+**Separate reference row (not directly comparable):** the all-tile Spectral RF `78b3b2c8` on 171,738 pixels had accuracy 0.567, present-class macro F1 0.276 and mIoU 0.189.
+
+**Superseded preliminary run:** `db3483c5` (`max_iter=300`). It is archived and not quoted.
+
+**UI consistency fixes made today:**
+- The six-class card now reads "Six-class study (crop, region): blocked". SatMAE and CROMA show their exact block reasons; Prithvi and ResNet-50 point to the 13-class probe. A notice links to the measured comparison, and the "Demo metadata only" footer was replaced with accurate wording.
+- A cancelled job now explains that cancellation happens before inference by design.
+- The 11 readiness blockers are listed verbatim in `remaining_blockers.md`.
+- The header ring has a tooltip explaining what it measures (present/verified prerequisite checks out of all planned checks, plus the hash-verified count).
+- The 171,738-pixel RF is labelled "not directly comparable" on the Overview and Compare pages and in the docs.
+- The Next.js proxy timeout was raised, so a cold-cache AgriFieldNet registration no longer shows a 500.
+- Scope-note and delta-pill colours now meet WCAG AA contrast.
+
 ## Overview redesign verification (2026-12-03)
 
 | Check | Result |

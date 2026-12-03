@@ -6,6 +6,9 @@ const nextConfig = {
   distDir: process.env.NODE_ENV === "production" ? ".next-build" : ".next",
   experimental: {
     externalDir: true,
+    // Registering the AgriFieldNet import verifies ~17,600 files on disk; on a cold cache this exceeds
+    // the default 30 s rewrite-proxy timeout, which surfaced as a 500 in the UI.
+    proxyTimeout: 600000,
   },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];

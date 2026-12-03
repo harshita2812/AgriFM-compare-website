@@ -52,6 +52,8 @@ class ApiIntegrationTests(unittest.TestCase):
         cls.asset_root = Path(cls.temp_dir.name) / "assets"
         cls.asset_root.mkdir()
         env["AGRIFM_ASSET_ROOT"] = str(cls.asset_root)
+        # This suite covers the behaviour when no crop-schema evaluation reports exist (runs stay blocked).
+        env["AGRIFM_STUDY_RESULTS_DIR"] = "none"
         cls.server = subprocess.Popen(
             [
                 sys.executable,
@@ -591,6 +593,7 @@ class LegacyDatabaseMigrationTests(unittest.TestCase):
             env["AGRIFM_DB_PATH"] = str(db_path)
             env["AGRIFM_ASSET_ROOT"] = str(Path(directory) / "assets")
             Path(env["AGRIFM_ASSET_ROOT"]).mkdir()
+            env["AGRIFM_STUDY_RESULTS_DIR"] = "none"  # this test covers the no-results (blocked) path
             env.pop("AGRIFM_DB_SCHEMA", None)
             server = subprocess.Popen(
                 [

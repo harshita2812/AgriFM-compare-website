@@ -288,7 +288,7 @@ export default function OverviewDashboard({ overview, error, onRetry }) {
   const kpis = Object.fromEntries((overview.kpis || []).map((kpi) => [kpi.id, kpi]));
   const tones = { accuracy: "blue", macro_f1: "green", fields: "purple" };
   return <div className="af-dashboard">
-    <p className="af-scope" role="note"><strong>{overview.scope_label}.</strong>{overview.kpi_run && <> KPIs: Spectral RF reference run {overview.kpi_run.run_id.slice(0, 8)} ({overview.kpi_run.sample_pixels.toLocaleString("en-US")} px), Δ vs run {overview.kpis?.[0]?.delta_basis?.match(/run (\w+)/)?.[1] || "—"}. Model ranking: shared {overview.top_runs?.sample_pixels?.toLocaleString("en-US")}-px comparison.</>}</p>
+    <p className="af-scope" role="note"><strong>{overview.scope_label}.</strong>{overview.kpi_run && <> KPIs: separate Spectral RF reference run {overview.kpi_run.run_id.slice(0, 8)} ({overview.kpi_run.sample_pixels.toLocaleString("en-US")} px; not directly comparable with the comparison table), Δ vs run {overview.kpis?.[0]?.delta_basis?.match(/run (\w+)/)?.[1] || "—"}. Model ranking: shared {overview.top_runs?.sample_pixels?.toLocaleString("en-US")}-px comparison.</>}</p>
     <div className="af-row af-row-kpi">
       {["accuracy", "macro_f1", "fields"].map((id) => kpis[id]
         ? <KpiCard key={id} kpi={kpis[id]} tone={tones[id]} widget={`kpi-${id}`} />

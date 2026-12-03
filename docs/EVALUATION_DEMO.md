@@ -26,9 +26,9 @@
 - **Header ring:** the share of planned six-class prerequisites that are present.
 - Say: *"Accuracy is high relative to macro F1 because AgriFieldNet is dominated by Wheat, Mustard and fallow land. Macro F1 shows the minority classes are hard."*
 
-## 1:00–3:30 · Compare models: the measured comparison
+## 1:00–3:00 · Compare: the measured comparison
 
-- Click **Compare models**. Read the **Scope** banner: AgriFieldNet, 13 classes, frozen encoder + linear probe, not the six-class five-region study, not spatial generalisation.
+- Click **Reports** (top tab) or the line-chart icon. Read the **Scope** banner: AgriFieldNet, 13 classes, frozen encoder + linear probe, not the six-class five-region study, not spatial generalisation.
 - Walk through the table, top to bottom. Every row uses **the same 70,881 pixels from 5,489 fields and the same five folds**. The pipeline checked this against the RF reference report (`sample_identity_with_reference.matches = true`):
   1. Spectral RF (run `d998d050…`): the classical baseline on the same sample.
   2. Spectral bands + linear head: the same linear head with no encoder, which isolates what the encoders add.
@@ -37,21 +37,27 @@
   5. SatMAE, CROMA: **Blocked**. Read the reason from the row; their adapters weren't built in the timebox.
 - Switch **Chart metric** between Macro F1 and mIoU. The whiskers are 95% field-ID cluster-bootstrap CIs. *"If the whiskers overlap, I don't claim a winner."*
 - Point at the **Provenance** column: `verified` means the API re-hashed the saved out-of-fold prediction file and it matched the SHA-256 recorded in the report.
+- Open **Separate reference row — not directly comparable** under the table. It holds the 171,738-pixel all-tile RF: accuracy 0.567, present-class macro F1 0.276, mIoU 0.189.
 - Numbers to quote: see [Measured results](#measured-results-to-quote) below.
 
-## 3:30–4:30 · Model library and datasets
+## 3:00–4:30 · Evaluation card: the six-class study is blocked, by design
 
-- **Model library**: the catalogue cards still say *Not evaluated* for the six-class task. That's correct.
-- **Datasets**: AgriFieldNet v1.0 (CC-BY-4.0, 1,165 training tiles) is the only labelled data on disk. Click *Inspect / validate* to show the manifest and checksum check.
+- Scroll down the same page to **Six-class study (Wheat, Punjab): blocked**. This is the study status, not a result.
+  - **SatMAE and CROMA:** shown as *Blocked*, with their exact recorded reasons.
+  - **Prithvi and ResNet-50:** blocked for six-class, with a pointer to their measured 13-class probe above.
+  - **Link:** "Measured results exist only for the separate AgriFieldNet 13-class frozen-probe comparison → see the measured comparison" scrolls back up.
+- Click **Check readiness & create evaluation job**. It records **11 blockers**; expand them. They are the same 11 listed in `reports/implementation/remaining_blockers.md`.
+- If the latest job shows **CANCELLED**, read the note: *"Cancelled before inference by design; no model was loaded and no metrics were calculated. Real evaluations are shown on the Compare page."*
 
 ## 4:30–6:00 · Methodology: what's blocked and why
 
-- Click **Methodology**. Scroll to **Six-class, five-region study — future work**. It lists eight owner decisions (five AOIs, Cotton handling, class schema, label source), each with a recommended default.
+- Click **Methodology** (book icon). Scroll to **Six-class, five-region study — future work**. It lists eight owner decisions (five AOIs, Cotton handling, class schema, label source), each with a recommended default.
 - Show the command at the bottom. It's the preflight that fails closed (exit 2) until those decisions are recorded. *"The six-class runner is future work. I haven't produced or estimated a six-class number."*
+- Hover the **ring** in the header: it explains the six-class readiness percentage (see Q&A).
 
-## 6:00–7:00 · Reproducibility
+## 6:00–7:00 · Reproducibility and questions
 
-- **Evaluation history** shows blocked jobs with their readiness reports. No metrics are attached.
+- **Evaluation history** shows blocked and cancelled jobs with their readiness reports. No metrics are attached.
 - The commands that produced the results:
 
 ```powershell
@@ -61,7 +67,8 @@
 .\.venv\Scripts\python.exe -m ml.pipeline.run_frozen_probe_comparison `
   --dataset-root D:\AgriFM-assets\data\raw\agrifieldnet-competition\v1.0 `
   --asset-root D:\AgriFM-assets --output-dir D:\AgriFM-assets\evaluations\phase4-frozen-probe `
-  --reference-report D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\agrifieldnet_spectral_rf_report.json
+  --reference-report D:\AgriFM-assets\evaluations\phase3-cv-reduced-v2\agrifieldnet_spectral_rf_report.json `
+  --max-iter 1000
 # Print the table straight from the reports
 .\.venv\Scripts\python.exe scripts\summarize_benchmark.py
 ```
@@ -98,6 +105,23 @@ Output of `python scripts/summarize_benchmark.py`. Every value is read verbatim 
 **Convergence:** all linear heads converged with `max_iter=1000` (Prithvi needed 510–573 iterations). The superseded preliminary run (`db3483c5…`, `max_iter=300`) left the Prithvi head unconverged. It is archived in `phase4-frozen-probe\archive-maxiter300-db3483c5\`, the API does not show it, and none of its numbers are quoted.
 
 
+## Crop-schema evaluation (shown on the Compare page for saved setups)
+
+Run `986fee8a-5322-4733-96a3-7c3c45373ed4` (`ml/pipeline/run_study_schema_probe.py`). AgriFieldNet ground truth is remapped to the study crops: Wheat←1, Rice←36, Sugarcane←6, Maize←9, other←all remaining classes.
+- **Sample and folds:** the same 70,881 pixels, 5,489 fields and grouped field-ID 5-fold split (seed 42) as the probe, with the same heads.
+- **Cotton:** no labels exist, so no Cotton metric is reported.
+- **Region:** AgriFieldNet covers UP, Rajasthan, Odisha and Bihar, so values are not region-specific.
+- **Reports:** `D:\AgriFM-assets\evaluations\phase5-study-schema\`, with committed copies in `reports/evaluation/snapshots/phase5-study-schema/`.
+
+| Model | Accuracy | Kappa | Wheat F1 [95% CI] | Rice F1 | Sugarcane F1 | Maize F1 | Macro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Spectral RF | 0.673 | 0.444 | 0.689 [0.676, 0.702] | 0.251 [0.185, 0.324] | 0.112 [0.087, 0.139] | 0.716 [0.682, 0.750] | 0.492 |
+| Spectral linear | 0.607 | 0.321 | 0.600 [0.583, 0.615] | 0.009 [0.000, 0.023] | 0.001 [0.000, 0.003] | 0.724 [0.685, 0.759] | 0.393 |
+| ResNet-50 | 0.604 | 0.344 | 0.604 [0.583, 0.620] | 0.514 [0.427, 0.591] | 0.185 [0.137, 0.236] | 0.558 [0.507, 0.606] | 0.501 |
+| Prithvi-EO-2.0 | 0.645 | 0.412 | 0.651 [0.633, 0.667] | 0.510 [0.421, 0.587] | 0.203 [0.147, 0.255] | 0.608 [0.559, 0.653] | 0.531 |
+
+SatMAE and CROMA: not run (no adapter). On the Compare page, F1 and IoU for the selected crop are shown as percentages.
+
 ## Q&A cheat sheet
 
 **Why 13 classes and not your six?**
@@ -126,6 +150,30 @@ Eight owner decisions are unresolved: five AOI boundaries, Cotton handling, the 
 **Why are SatMAE and CROMA blocked?**
 Their checkpoints are pinned and present, but I didn't build their adapters in the timebox. SatMAE needs its fMoW-Sentinel band grouping reconciled with our bands. CROMA is a paired radar/optical model, and AgriFieldNet has no Sentinel-1. They're marked BLOCKED with the exact reason, not given made-up numbers.
 
+**Why do overlapping confidence intervals mean there is no clear winner?**
+The whiskers are 95% field-ID cluster-bootstrap intervals on out-of-fold predictions. Present-class macro F1:
+
+| Model | Macro F1 | 95% CI |
+|---|---:|---|
+| Prithvi | 0.271 | 0.254–0.290 |
+| Spectral RF | 0.266 | 0.257–0.278 |
+| ResNet-50 | 0.256 | 0.240–0.279 |
+
+These intervals overlap heavily, so the observed ordering could change with a different sample of fields. I report Prithvi as the highest point estimate, not as the best model. The only clear separation is that the spectral linear head (0.180, CI 0.175–0.185) is worse on macro F1, even though it has the highest accuracy (0.585).
+
+**Why do the 70,881-pixel and 171,738-pixel numbers differ?**
+They are two different samples.
+- The 171,738-pixel all-tile RF run (`78b3b2c8`: accuracy 0.567, macro F1 0.276, mIoU 0.189) used up to 1,000 px per tile and 100 px per field.
+- The comparison table uses 100 px per tile and 25 px per field: 70,881 pixels from 5,489 fields. That kept frozen-encoder features in memory on a 5.9 GB CPU machine.
+
+Every model in the table uses the identical 70,881-pixel sample and folds, verified by the pipeline. So the 171,738-pixel run is a separate reference row and is not directly comparable. Even for the same Random Forest, the scores differ slightly between the two samples: 0.562 vs 0.567 accuracy.
+
+**What is the percentage in the header ring?**
+It is the readiness of the six-class study, not a model score. In this demo it reads **27%**: 300 of 1,100 planned prerequisite checks are present and verified. The 1,100 checks are 100 model × region × crop combinations × 11 components (checkpoint, adapter, imagery, labels, AOI, split, leakage, runtime, …). For hash-checked files, 200 of 400 checks are verified. The percentage rises (e.g. to 37%) once the local AgriFieldNet import is registered on the Datasets page, because the dataset check then passes. Hover the ring to see the live numbers.
+
+**Why does the job say CANCELLED?**
+That is the intended outcome. A six-class evaluation job is a readiness check: it records the 11 blockers and stops before inference. Cancelling it closes the job without loading any model or computing any metric. The only real evaluations are the AgriFieldNet 13-class runs on the Compare page.
+
 **Is Prithvi used correctly?**
 - Its HLS bands B02, B03, B04, B05 (NIR-narrow), B06 and B07 (SWIR) are mapped to Sentinel-2 B02, B03, B04, B8A, B11 and B12.
 - It runs on a single time step, using the first temporal slice of its positional embedding.
@@ -139,7 +187,7 @@ Their checkpoints are pinned and present, but I didn't build their adapters in t
 - Inputs are 8-bit, not reflectance.
 - Only a linear probe was run, with no fine-tuning.
 - It was CPU-constrained, so the reduced sample of 100 px per tile and 25 px per field was used.
-- Two of the four foundation models are blocked.
+- Two of the three foundation models (SatMAE, CROMA) are blocked.
 
 **Future work**
 - Resolve the eight decisions.

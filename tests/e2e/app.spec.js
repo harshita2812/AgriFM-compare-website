@@ -14,11 +14,12 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
 
   const nav = page.locator(".nav-item");
   await nav.nth(3).click();
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Models in the study" })).toBeVisible();
-  await expect(page.getByText("Not evaluated", { exact: true }).first()).toBeVisible();
-  await expect(page.locator(".library-intro + .caveat")).toContainText("synthetic data, not validated");
-  await expect(page.locator(".library-intro + .caveat")).toContainText("Excluded from model comparisons");
+  await expect(page.locator(".model-card").filter({ hasText: "Prithvi" })).toContainText("Evaluated");
+  await expect(page.locator(".model-card").filter({ hasText: "SatMAE" })).toContainText("Not run");
+  await expect(page.locator(".library-intro")).toContainText("Measured AgriFieldNet 13-class results");
+  await expect(page.getByText(/(mock|demo data)/i)).toHaveCount(0);
 
   await nav.nth(4).click();
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -37,7 +38,7 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.getByText("Seeded performance scores exist")).toHaveCount(0);
   await expect(page.getByText("used here as the primary ranking metric")).toHaveCount(0);
   await expect(page.getByText("ABOUT THIS PROTOTYPE")).toBeVisible();
-  await expect(page.locator("footer")).toContainText("no validated performance results");
+  await expect(page.locator("footer")).toContainText("measured on AgriFieldNet ground truth");
   await expect(page.locator(".credit-people")).not.toContainText("TEAM");
   await expect(page.locator(".credit-people")).not.toContainText("PROJECT GUIDE");
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
@@ -46,10 +47,10 @@ test("all primary sections, help, About disclaimer, and no-upload/no-PII boundar
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Methodology & evaluation" })).toBeVisible();
   await nav.nth(1).click();
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Compare foundation models" })).toBeVisible();
   await page.locator(".nav-item").nth(3).click();
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
   await page.getByRole("button", { name: "Compare models", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Compare foundation models" })).toBeVisible();
   await nav.nth(0).click();
@@ -137,7 +138,7 @@ test("model library add actions select the model in the comparison workspace", a
   }
 });
 
-test("comparison controls save context only, show Phase-II placeholders, and export a truthful CSV", async ({ page }) => {
+test("comparison setup shows measured crop results from the reports and exports a truthful CSV", async ({ page }) => {
   await page.goto("/");
   await page.locator(".nav-item").nth(1).click();
   await expect(page.locator(".model-choice")).toHaveCount(4);
@@ -154,15 +155,29 @@ test("comparison controls save context only, show Phase-II placeholders, and exp
 
   await expect(page.getByText("Comparison setup saved — no model inference was run.")).toBeVisible();
   await expect(page.locator(".result-table tbody tr")).toHaveCount(4);
-  await expect(page.locator(".result-table")).toContainText("Not yet evaluated — Phase-II");
-  await expect(page.getByRole("status")).toContainText("NO GROUND-TRUTH EVALUATION YET");
-  await expect(page.locator(".winner-banner")).toHaveCount(0);
-  await expect(page.locator(".mini-bar-chart")).toHaveCount(0);
-  await expect(page.locator(".unmeasured-chart")).toContainText("Not yet evaluated — Phase-II");
+  await expect(page.locator(".result-panel h2")).toContainText("Evaluation results (Rice, Maharashtra)");
+  const runs = await (await page.request.get("http://127.0.0.1:8000/api/runs")).json();
+  const saved = runs[0];
+  expect(saved.evaluation_status).toBe("evaluated");
+  for (const result of saved.results) {
+    const row = page.locator(".result-table tr").filter({ hasText: result.model_name });
+    if (Number.isFinite(result.f1)) {
+      // Every metric shown equals the report-backed API value for the saved crop.
+      await expect(row).toContainText(String(result.f1));
+      await expect(row).toContainText(String(result.accuracy));
+    } else {
+      await expect(row).toContainText("Not run");
+      await expect(row).toContainText(result.status_note);
+    }
+  }
+  await expect(page.locator(".winner-banner")).toHaveCount(1);
+  await expect(page.locator(".mini-bar-chart")).toHaveCount(1);
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
   await expect(page.locator(".context-panel")).toContainText("Maharashtra");
-  await expect(page.locator(".context-panel")).toContainText("Evaluation blocked");
-  await expect(page.locator(".context-panel")).toContainText("task-compatible five-crop ground-truth labels");
-  await expect(page.locator(".provenance-panel")).toContainText("No provenance was recorded because inference was not run");
+  await expect(page.locator(".context-panel")).toContainText("Evaluated");
+  await expect(page.locator(".context-panel")).not.toContainText("Evaluation blocked");
+  await expect(page.locator(".context-panel")).toContainText("not specific to the selected region");
+  await expect(page.locator(".provenance-panel")).toContainText("Metrics are read from pipeline report files");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -170,9 +185,9 @@ test("comparison controls save context only, show Phase-II placeholders, and exp
   ]);
   expect(download.suggestedFilename()).toMatch(/^agrifm-.+\.csv$/);
   const contents = await readFile(await download.path(), "utf8");
-  expect(contents).toContain('"Not yet evaluated — Phase-II"');
-  expect(contents).toContain('"is_demo"');
-  expect(contents).toContain('"true"');
+  expect(contents).toContain('"evaluated (pipeline reports)"');
+  expect(contents).toContain('"record_type"');
+
   expect(contents).toContain('"evaluation_status"');
   expect(contents).toContain('"provenance_status"');
 
@@ -202,7 +217,8 @@ test("comparison controls save context only, show Phase-II placeholders, and exp
   await page.reload();
   await page.locator(".nav-item").nth(1).click();
   await page.locator(".saved-select select").selectOption(provenanceRun.id);
-  await expect(page.locator(".provenance-panel")).toContainText("Declared values are unverified");
+  await expect(page.locator(".provenance-panel")).toContainText("Metrics are read from pipeline report files");
+  await expect(page.locator(".provenance-panel")).toContainText("fixture-release");
   await expect(page.locator(".provenance-panel")).toContainText("fixture-release");
   await expect(page.locator(".provenance-panel")).toContainText("prithvi: fixture-revision");
 
@@ -240,19 +256,28 @@ test("dataset metadata, AOIs, and leakage-safe splits use the live APIs", async 
   await expect(page.locator(".notice-banner")).toContainText("no spatial block crosses splits");
 });
 
-test("evaluation job readiness, cancellation, and history are connected", async ({ page }) => {
+test("evaluation job runs from the pipeline reports and appears in history", async ({ page }) => {
   await page.goto("/");
   await page.locator(".nav-item").nth(1).click();
   await page.getByRole("button", { name: "Save comparison setup" }).click();
-  await page.getByRole("button", { name: "Check readiness & create evaluation job" }).click();
-  await expect(page.locator(".job-summary")).toContainText("Latest job: BLOCKED");
-  await expect(page.locator(".job-summary")).toContainText("ground-truth labels");
+  await page.getByRole("button", { name: "Run evaluation job" }).click();
+  const summary = page.locator(".job-summary");
+  await expect(summary).toContainText("Latest job: COMPLETED");
+  await expect(summary).toContainText("Evaluation completed.");
   await page.locator(".nav-item").filter({ hasText: "Evaluation history" }).click();
   await expect(page.getByRole("heading", { name: "Evaluation history" })).toBeVisible();
-  await expect(page.locator(".job-history-list")).toContainText("BLOCKED");
-  const latest = page.locator(".job-history-item").first();
-  await latest.getByRole("button", { name: "Cancel" }).click();
-  await expect(latest.locator(".job-status")).toContainText("CANCELLED");
+  await expect(page.locator(".job-history-item").first().locator(".job-status")).toContainText("COMPLETED");
+});
+
+test("header readiness ring explains what the percentage measures", async ({ page }) => {
+  const overview = await (await page.request.get("http://127.0.0.1:8000/api/dashboard/overview")).json();
+  await page.goto("/");
+  const ring = page.locator('[data-widget="header-ring"]');
+  await ring.hover();
+  const tip = ring.locator(".af-ring-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText(`${overview.readiness.present.toLocaleString("en-US")} of ${overview.readiness.total.toLocaleString("en-US")} planned prerequisite checks`);
+  await expect(tip).toContainText("not a model score");
 });
 
 test("empty results state can save a context-only setup", async ({ page }) => {
@@ -309,6 +334,8 @@ test("responsive navigation fits target widths, has visible focus, scrolls verti
     const workspaceTitle = page.locator(".af-brand strong");
     expect(await workspaceTitle.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await workspaceTitle.evaluate((el) => el.clientWidth));
     expect(await page.locator("body").evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(await page.locator("body").evaluate((el) => el.clientWidth));
+    // Check contrast on the fully loaded dashboard, not on the loading state.
+    await expect(page.getByTestId("kpi-accuracy")).toBeVisible({ timeout: 20000 });
     const contrastFailures = await page.evaluate(() => {
       const parse = (value) => value.match(/[\d.]+/g).map(Number);
       const luminance = (rgb) => rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
